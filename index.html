@@ -211,6 +211,12 @@
   .vcalc{ background:var(--accent-soft); border-radius:8px; padding:6px 10px; margin:0 0 10px; gap:6px 10px; font-size:13px; }
   .vcalc input, .vcalc select{ padding:3px 6px !important; font-size:13px !important; }
 
+  /* โหมดผู้ดูแล: ปุ่มนำเข้า/ตั้งค่า แสดงเฉพาะเครื่องที่ปลดล็อกแล้ว */
+  body:not(.admin) .admin-only{ display:none !important; }
+  .admin-tag{ display:none; font-size:11px; background:#fff; color:var(--accent-deep); border-radius:10px; padding:1px 8px; margin-left:6px; vertical-align:middle; }
+  body.admin .admin-tag{ display:inline-block; }
+  header h1{ cursor:default; user-select:none; }
+
   .impT{ width:100%; border-collapse:collapse; font-size:12.5px; margin:6px 0 14px; }
   .impT th,.impT td{ border:1px solid var(--line); padding:4px 7px; text-align:left; }
   .impT th{ background:var(--accent-soft); position:sticky; top:0; }
@@ -249,13 +255,13 @@
 <header>
   <div>
     <div class="company">V-Pack Printing &amp; Packaging Co., Ltd.</div>
-    <h1>ระบบจ่ายเช็ค / รับวางบิล</h1>
+    <h1 id="appTitle" title="">ระบบจ่ายเช็ค / รับวางบิล<span class="admin-tag">ผู้ดูแล</span></h1>
     <div class="sub">ฐานข้อมูลจาก Google Sheets — นำเข้าจาก Autoflight</div>
   </div>
   <div class="row">
-    <button class="btn-ghost btn-small" id="btnConfig">ตั้งค่าการเชื่อมต่อ</button>
+    <button class="btn-ghost btn-small admin-only" id="btnConfig">ตั้งค่าการเชื่อมต่อ</button>
     <button class="btn-ghost btn-small no-print" id="btnPrint">🖨️ พิมพ์รายงาน</button>
-    <button class="btn-ghost btn-small no-print" id="btnImport">📥 นำเข้าใบวางบิล</button>
+    <button class="btn-ghost btn-small no-print admin-only" id="btnImport">📥 นำเข้าใบวางบิล</button>
     <input type="file" id="importFile" accept=".csv,.CSV,.txt" hidden>
     <button class="btn-primary" id="btnLoad">↻ ดึงข้อมูลล่าสุด</button>
   </div>
@@ -263,7 +269,7 @@
 
 <div class="wrap">
 
-  <div class="panel no-print" id="configPanel" style="display:none">
+  <div class="panel no-print admin-only" id="configPanel" style="display:none">
     <h2>ตั้งค่าการเชื่อมต่อ Google Sheet</h2>
     <div class="row">
       <input type="text" id="apiUrl" placeholder="วาง URL ของ Apps Script Web App ที่นี่" style="flex:1;min-width:280px">
@@ -342,7 +348,7 @@
       <div class="empty" id="emptyMsg" style="display:none">ยังไม่มีข้อมูล — กด "ดึงข้อมูลล่าสุด" ด้านบน</div>
     </div>
 
-    <details class="panel no-print">
+    <details class="panel no-print admin-only">
       <summary style="cursor:pointer;font-weight:700;color:var(--accent-deep)">วิธีตั้งค่า (ทำครั้งเดียว)</summary>
       <ol style="font-size:13.5px;color:var(--ink-soft);line-height:1.9;padding-left:18px">
         <li>เปิด Google Sheet ที่จะใช้เป็นฐานข้อมูล สร้างชีตชื่อ <b>BillPayments</b> แล้ววางหัวตารางตามที่ให้ไว้ในคำตอบ</li>
@@ -611,6 +617,22 @@
 
 <script>
 const LS_KEY = 'bp_api_url';
+// ---------- โหมดผู้ดูแล: ดับเบิลคลิกชื่อระบบ แล้วใส่รหัส (เครื่องนั้นจะจำไว้) ----------
+const ADMIN_PIN = '2569';     // เปลี่ยนรหัสได้ที่นี่
+try{ if(localStorage.getItem('bp_admin') === '1') document.body.classList.add('admin'); }catch(e){}
+document.getElementById('appTitle').addEventListener('dblclick', () => {
+  if(document.body.classList.contains('admin')){
+    if(!confirm('ปิดโหมดผู้ดูแลในเครื่องนี้? (ซ่อนปุ่มนำเข้าใบวางบิล/ตั้งค่าการเชื่อมต่อ)')) return;
+    document.body.classList.remove('admin'); try{ localStorage.removeItem('bp_admin'); }catch(e){}
+    return;
+  }
+  const pin = prompt('ใส่รหัสผู้ดูแล');
+  if(pin === null) return;
+  if(pin.trim() === ADMIN_PIN){
+    document.body.classList.add('admin'); try{ localStorage.setItem('bp_admin', '1'); }catch(e){}
+    toast('เปิดโหมดผู้ดูแลแล้ว — เครื่องนี้จะจำไว้');
+  }else toast('รหัสไม่ถูกต้อง', true);
+});
 let rows = [];
 let openRows = [];          // รายการที่เปิดในหน้าบันทึกจ่าย (1 รายการ หรือหลายรายการเช็คใบเดียว)
 const selected = new Set(); // rowId ที่ติ๊กเลือกไว้
