@@ -1471,7 +1471,7 @@ function voucherPage(v, mode){
   const R = (x1, y1, x2, y2) => `left:${(LEFT + cal.x + x1 * sx).toFixed(2)}mm;top:${(TOP + cal.y + y1 * sy).toFixed(2)}mm;width:${((x2 - x1) * sx).toFixed(2)}mm;height:${((y2 - y1) * sy).toFixed(2)}mm;`;
   const out = [];
   const side = {t:'top', b:'bottom', l:'left', r:'right'};
-  const box = (x1, y1, x2, y2, sides = 'tblr', style = 'solid') => out.push(`<div class="b" style="${R(x1, y1, x2, y2)}${[...sides].map(c => `border-${side[c]}:.25mm ${style} #000;`).join('')}"></div>`);
+  const box = (x1, y1, x2, y2, sides = 'tblr', style = 'solid') => out.push(`<div class="b" style="${R(x1, y1, x2, y2)}${[...sides].map(c => `border-${side[c]}:${style === 'double' ? '.8mm' : '.25mm'} ${style} #000;`).join('')}"></div>`);
   const dots = (x1, y, x2) => box(x1, y - 1, x2, y, 'b', 'dotted');
   const txt = (x1, y1, x2, y2, t, cls = '', align = 'left') => { if(t !== '' && t != null) out.push(`<div class="t ${cls}" style="${R(x1, y1, x2, y2)}justify-content:${align === 'center' ? 'center' : align === 'right' ? 'flex-end' : 'flex-start'}">${esc(t)}</div>`); };
   const full = mode === 'full';
@@ -1480,7 +1480,7 @@ function voucherPage(v, mode){
   if(full){
     // หัวกระดาษ
     box(0, 0, FW, 113); box(330, 0, 330, 113, 'l'); box(645, 0, 645, 77, 'l'); box(330, 77, FW, 77, 't');   // เส้นคั่นชื่อบริษัทยาวลงสุดกรอบ
-    txt(6, 0, 324, 113, 'บริษัท วี แพค การพิมพ์และบรรจุภัณฑ์ จำกัด', 'h wrap', 'center');                          // ยาวเกินช่อง -> ขึ้นบรรทัดใหม่เอง
+    txt(6, 0, 324, 113, 'บริษัท วี แพค การพิมพ์และบรรจุภัณฑ์ จำกัด', 'h co wrap', 'center');                          // ยาวเกินช่อง -> ขึ้นบรรทัดใหม่เอง
     txt(330, 2, 645, 45, 'ใบสำคัญจ่ายเงิน', 'h big', 'center');
     txt(330, 45, 645, 77, 'PAYMENT VOUCHER', 'h', 'center');
     txt(650, 0, 700, 25, 'เลขที่ P', 'h sm'); txt(650, 25, 700, 51, 'วันที่', 'h sm', 'right'); txt(650, 51, 700, 77, 'จ่ายให้', 'h sm');
@@ -1529,7 +1529,12 @@ function voucherPage(v, mode){
     txt(645, y1, 787, y2, l.dr === '' ? '' : m2(l.dr), '', 'right'); txt(787, y1, FW, y2, l.cr === '' ? '' : m2(l.cr), '', 'right');
   });
   const sDr = round2(v.lines.reduce((s, l) => s + (l.dr || 0), 0)), sCr = round2(v.lines.reduce((s, l) => s + (l.cr || 0), 0));
-  if(sDr || sCr){ const y1 = rowTop(15); txt(645, y1, 787, y1 + 29, m2(sDr), '', 'right'); txt(787, y1, FW, y1 + 29, m2(sCr), '', 'right'); }
+  if(sDr || sCr){                          // แถวยอดรวม: คำว่า "รวม" + ตัวหนา + เส้นคู่ใต้ตัวเลข แบบงบบัญชี
+    const y1 = rowTop(15);
+    txt(380, y1, 535, y1 + 29, 'รวม', 'h', 'right');
+    txt(645, y1, 787, y1 + 29, m2(sDr), 'h', 'right'); txt(787, y1, FW, y1 + 29, m2(sCr), 'h', 'right');
+    if(full) [[655, 781], [797, FW - 6]].forEach(([a, b]) => box(a, y1 + 23, b, y1 + 26, 'b', 'double'));
+  }
   return `<div class="pg">${out.join('')}</div>`;
 }
 // ---------- เลขที่ใบสำคัญจ่าย: PV + ปี พ.ศ. 2 หลัก + เดือน + ลำดับ เช่น PV6912-001 (เริ่มใหม่ทุกเดือน) ----------
@@ -1627,6 +1632,7 @@ html,body{margin:0;padding:0;background:#fff}
 .t.xs{font-size:calc(11pt * var(--f))}
 .t.clip{overflow:hidden;text-overflow:ellipsis}
 .t.wrap{white-space:normal;text-align:center;line-height:1.2}
+.t.co{font-size:calc(12pt * var(--f))}
 .t.baht{font-family:'JS Wansika','Browallia New',Tahoma,sans-serif;font-size:calc(16pt * var(--f))}`;
 function printVouchers(list, mode){
   let f = document.getElementById('vPrintFrame');
