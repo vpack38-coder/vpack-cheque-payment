@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2064%2064%27%3E%3Crect%20width%3D%2764%27%20height%3D%2764%27%20rx%3D%2714%27%20fill%3D%27%233a2179%27/%3E%3Crect%20x%3D%278%27%20y%3D%2718%27%20width%3D%2748%27%20height%3D%2730%27%20rx%3D%274%27%20fill%3D%27%23fff%27/%3E%3Crect%20x%3D%278%27%20y%3D%2718%27%20width%3D%2748%27%20height%3D%277%27%20rx%3D%273%27%20fill%3D%27%23c2477f%27/%3E%3Ctext%20x%3D%2722%27%20y%3D%2743%27%20font-family%3D%27Tahoma%2CArial%27%20font-size%3D%2717%27%20font-weight%3D%27bold%27%20fill%3D%27%233a2179%27%20text-anchor%3D%27middle%27%3E%E0%B8%BF%3C/text%3E%3Crect%20x%3D%2733%27%20y%3D%2732%27%20width%3D%2717%27%20height%3D%273%27%20rx%3D%271.5%27%20fill%3D%27%237c3aed%27/%3E%3Crect%20x%3D%2733%27%20y%3D%2739%27%20width%3D%2712%27%20height%3D%273%27%20rx%3D%271.5%27%20fill%3D%27%23b9a6ec%27/%3E%3C/svg%3E">
 <title>V-Pack — ระบบจ่ายเช็ค / รับวางบิล</title>
 <style>
   :root{
@@ -264,6 +265,7 @@
     <button class="btn-ghost btn-small no-print admin-only" id="btnImport">📥 นำเข้าใบวางบิล</button>
     <input type="file" id="importFile" accept=".csv,.CSV,.txt" hidden>
     <button class="btn-primary" id="btnLoad">↻ ดึงข้อมูลล่าสุด</button>
+    <button class="btn-ghost btn-small no-print" id="btnLogout" title="ออกจากระบบ">⏻ ออก</button>
   </div>
 </header>
 
@@ -613,6 +615,17 @@
   </div>
 </div>
 
+<div class="overlay" id="login" style="background:var(--bg);align-items:center;z-index:80">
+  <div class="modal" style="max-width:360px;text-align:center">
+    <div style="font-size:12px;color:var(--ink-soft);font-weight:700">V-Pack Printing &amp; Packaging Co., Ltd.</div>
+    <h3 style="margin:4px 0 16px">ระบบจ่ายเช็ค / รับวางบิล</h3>
+    <div class="field" style="text-align:left"><label>รหัสผ่าน</label><input type="password" id="loginPass" autocomplete="current-password"></div>
+    <div class="check-line" style="justify-content:flex-start"><input type="checkbox" id="loginRemember"><label for="loginRemember">จำรหัสผ่านในเครื่องนี้</label></div>
+    <div id="loginMsg" style="color:var(--red);font-size:13px;min-height:18px;margin-bottom:6px"></div>
+    <button class="btn-primary" id="loginGo" style="width:100%">เข้าสู่ระบบ</button>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -742,9 +755,43 @@ function normRow(r){
   r['สถานะ'] = (st === 'P' || st === 'p') ? 'ชำระแล้ว' : (st === '1' || st === '') ? 'รอจ่าย' : st;
   return r;
 }
+// ---------- เข้าสู่ระบบ: รหัสผ่านตรวจที่ Apps Script ----------
+let PASS = '';
+try{ PASS = localStorage.getItem('bp_pass') || sessionStorage.getItem('bp_pass') || ''; }catch(e){}
+const withKey = u => u + (u.includes('?') ? '&' : '?') + 'key=' + encodeURIComponent(PASS);
+function showLogin(msg){
+  $('#loginMsg').textContent = msg || '';
+  $('#login').classList.add('open');
+  setTimeout(() => $('#loginPass').focus(), 50);
+}
+async function doLogin(){
+  const pw = $('#loginPass').value;
+  if(!pw){ $('#loginMsg').textContent = 'กรอกรหัสผ่าน'; return; }
+  const btn = $('#loginGo'); btn.disabled = true; btn.textContent = 'กำลังตรวจสอบ...';
+  PASS = pw;
+  try{
+    const data = await fetchRows();
+    rows = data;
+    try{
+      sessionStorage.setItem('bp_pass', pw);
+      if($('#loginRemember').checked) localStorage.setItem('bp_pass', pw); else localStorage.removeItem('bp_pass');
+    }catch(e){}
+    $('#login').classList.remove('open'); $('#loginPass').value = '';
+    loadData();
+  }catch(err){
+    PASS = '';
+    $('#loginMsg').textContent = err.message === 'auth' ? 'รหัสผ่านไม่ถูกต้อง' : 'เชื่อมต่อไม่ได้ ตรวจสอบอินเทอร์เน็ต หรือ Deploy สคริปต์เวอร์ชันใหม่แล้วหรือยัง';
+  }finally{ btn.disabled = false; btn.textContent = 'เข้าสู่ระบบ'; }
+}
+function logout(){
+  PASS = ''; try{ localStorage.removeItem('bp_pass'); sessionStorage.removeItem('bp_pass'); }catch(e){}
+  rows = []; render(); showLogin('ออกจากระบบแล้ว');
+}
+
 async function fetchRows(){
-  const res = await fetch(apiUrl());
+  const res = await fetch(withKey(apiUrl()));
   const data = await res.json();
+  if(data && data.error === 'auth') throw new Error('auth');
   if(!Array.isArray(data)) throw new Error('unexpected response');
   return data.map(normRow);
 }
@@ -759,10 +806,14 @@ async function loadData(){
     render();
     toast('ดึงข้อมูลสำเร็จ ' + rows.length + ' รายการ');
   }catch(err){
+    if(err.message === 'auth'){ PASS = ''; try{ localStorage.removeItem('bp_pass'); sessionStorage.removeItem('bp_pass'); }catch(e){} showLogin('รหัสผ่านไม่ถูกต้องหรือถูกเปลี่ยน — กรุณาเข้าสู่ระบบใหม่'); return; }
     toast('ดึงข้อมูลไม่สำเร็จ ตรวจสอบ URL และสิทธิ์การเข้าถึง', true);
   }
 }
 $('#btnLoad').onclick = loadData;
+$('#loginGo').onclick = doLogin;
+$('#loginPass').addEventListener('keydown', e => { if(e.key === 'Enter') doLogin(); });
+$('#btnLogout').onclick = () => { if(confirm('ออกจากระบบ?')) logout(); };
 
 function render(){
   const statusF = $('#filterStatus').value;
@@ -1171,7 +1222,7 @@ $('#btnUnpay').onclick = async () => {
 // ถ้าเบราว์เซอร์อ่านผลไม่ได้ (CORS) ข้อมูลมักถูกเขียนแล้ว -> คืน null แล้วตรวจด้วยการดึงข้อมูลซ้ำ
 async function postApi(payload){
   try{
-    const res = await fetch(apiUrl(), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload) });
+    const res = await fetch(apiUrl(), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ key: PASS }, payload)) });
     return await res.json();
   }catch(e){ return null; }
 }
@@ -1215,7 +1266,7 @@ const vendorKeyOf = r => venKey(r['รหัสผู้จำหน่าย'],
 async function loadVendors(){
   try{
     const u = apiUrl();
-    const res = await fetch(u + (u.includes('?') ? '&' : '?') + 'sheet=vendors');
+    const res = await fetch(withKey(u + (u.includes('?') ? '&' : '?') + 'sheet=vendors'));
     const list = await res.json();
     if(Array.isArray(list)) vendorMap = new Map(list.map(v => [venKey(v.code, v.name), v]));
   }catch(e){ /* สคริปต์เวอร์ชันเก่ายังไม่มีชีต Vendors — ใช้งานต่อได้ แค่ยังไม่มีค่าเริ่มต้น */ }
@@ -1835,7 +1886,8 @@ $('#impGo').onclick = async () => {
 };
 // ===== /นำเข้า =====
 
-if(apiUrl()) loadData(); else render();
+render();
+if(PASS) loadData(); else showLogin();
 </script>
 </body>
 </html>
