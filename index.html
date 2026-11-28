@@ -1,0 +1,1155 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>V-Pack — ระบบจ่ายเช็ค / รับวางบิล</title>
+<style>
+  :root{
+    --ink:#231b3d;
+    --ink-soft:#6a628a;
+    --line:#e5deff;
+    --bg:#f5f2ff;
+    --paper:#ffffff;
+    --navy:#4c2f9e;
+    --navy-deep:#3a2179;
+    --violet:#7c3aed;
+    --pink:#e0559b;
+    --teal:#0e9c8f;
+    --teal-soft:#d9f5f0;
+    --amber:#e08a00;
+    --amber-soft:#fff1d6;
+    --green:#189e5b;
+    --green-soft:#dff7e9;
+    --red:#e0435c;
+    --radius:10px;
+    --accent:#7c3aed; --accent-deep:#3a2179; --accent-mid:#5b34c4; --accent-soft:#efe9ff;
+  }
+  body[data-view="report"]{ --accent:#0e9c8f; --accent-deep:#0a5f63; --accent-mid:#0b8079; --accent-soft:#dcf5f1; }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; font-family:Tahoma,'Noto Sans Thai',sans-serif; background:var(--bg); color:var(--ink);
+    font-size:14px; line-height:1.35;
+  }
+  header{
+    background:var(--accent-deep); border-bottom:4px solid var(--accent);
+    color:#fff; padding:14px max(28px, calc((100% - 1800px) / 2 + 32px));
+    display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;
+  }
+  header h1{ font-size:20px; font-weight:700; margin:0; letter-spacing:.2px; }
+  header .sub{ color:#d8ceff; font-size:13px; margin-top:2px; }
+  .wrap{ max-width:1800px; margin:0 auto; padding:24px 32px 60px; }
+
+  .panel{ background:var(--paper); border:1px solid var(--line); border-radius:var(--radius); padding:16px 18px; margin-bottom:18px; box-shadow:0 1px 0 rgba(124,58,237,.03); }
+  .panel h2{ font-size:14px; font-weight:700; margin:0 0 10px; color:var(--navy); }
+
+  .row{ display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  label{ font-size:13px; color:var(--ink-soft); }
+  input[type=text], input[type=date], input[type=number], select, textarea{
+    font-family:inherit; font-size:14px; padding:7px 9px; border:1px solid var(--line);
+    border-radius:4px; background:#fff; color:var(--ink);
+  }
+  input:focus, select:focus, textarea:focus, button:focus{ outline:2px solid var(--teal); outline-offset:1px; }
+
+  button{ font-family:inherit; font-size:14px; font-weight:600; border:none; border-radius:8px; padding:8px 14px; cursor:pointer; transition:transform .08s ease; }
+  .btn-primary{ background:linear-gradient(120deg, var(--teal), #0b8ea3); color:#fff; box-shadow:0 2px 8px rgba(14,156,143,.35); }
+  .btn-primary:hover{ transform:translateY(-1px); }
+  .btn-ghost{ background:#fff; color:var(--navy); border:1.5px solid var(--line); }
+  .btn-ghost:hover{ background:var(--bg); border-color:var(--violet); }
+  button:disabled{ opacity:.6; cursor:wait; transform:none !important; }
+  .btn-small{ padding:5px 10px; font-size:13px; border-radius:6px; }
+  .btn-row-action{ background:var(--accent-soft); color:var(--accent-deep); border:none; padding:2px 10px; font-size:12px; font-weight:700; border-radius:20px; }
+  .btn-row-action:hover{ background:var(--violet); color:#fff; }
+
+  .stats{ display:flex; gap:12px; flex-wrap:wrap; margin-bottom:18px; }
+  .stat{ flex:1; min-width:150px; background:var(--paper); border:1px solid var(--line); border-left:4px solid var(--violet); border-radius:var(--radius); padding:12px 14px; }
+  .stat:nth-child(2){ border-left-color:var(--amber); }
+  .stat:nth-child(3){ border-left-color:var(--green); }
+  .stat:nth-child(4){ border-left-color:var(--pink); }
+  .stat .n{ font-size:23px; font-weight:800; color:var(--navy); }
+  .stat .l{ font-size:12.5px; color:var(--ink-soft); margin-top:2px; }
+
+  table{ width:100%; border-collapse:collapse; font-size:13px; line-height:1.05; }
+  thead th{
+    text-align:left; padding:5px 10px; background:linear-gradient(120deg,#efe9ff,#e6f6f4); color:var(--navy);
+    font-weight:700; border-bottom:2px solid var(--line); white-space:nowrap;
+  }
+  tbody td{ padding:3px 10px; border-bottom:1px solid var(--line); vertical-align:middle; }
+  tbody tr{ border-left:3px solid transparent; }
+  tbody tr.r-wait{ border-left-color:var(--amber); }
+  tbody tr.r-paid{ border-left-color:var(--green); }
+  tbody tr:hover{ background:#faf8ff; }
+  td.num{ text-align:right; font-variant-numeric:tabular-nums; font-weight:600; }
+
+  .badge{ display:inline-block; padding:3px 10px; border-radius:20px; font-size:12px; font-weight:700; }
+  .badge.wait{ background:var(--amber-soft); color:var(--amber); }
+  .badge.paid{ background:var(--green-soft); color:var(--green); }
+
+  .empty{ text-align:center; padding:40px 20px; color:var(--ink-soft); }
+
+  @media screen and (min-width:1500px){ body{ font-size:15px; } table{ font-size:14px; } }
+
+  /* แท็บ */
+  .tabs{ display:flex; gap:6px; margin-bottom:14px; border-bottom:3px solid var(--accent); }
+  .tab{ --c:#7c3aed; background:color-mix(in srgb, var(--c) 12%, #fff); color:var(--c); border-radius:8px 8px 0 0; padding:9px 22px; margin-bottom:-3px; font-weight:700; }
+  .tab[data-view="report"]{ --c:#0e9c8f; }
+  .tab:hover{ background:color-mix(in srgb, var(--c) 22%, #fff); }
+  .tab.active{ background:var(--c); color:#fff; }
+  .view{ display:none; }
+  .view.active{ display:block; }
+  .report-filters{ gap:10px; }
+  .report-filters .date-wrap{ width:190px; }
+  .report-filters .grow{ flex:1; }
+
+  /* compact + theme per tab */
+  .panel{ padding:12px 16px; margin-bottom:12px; }
+  .panel h2{ color:var(--accent-deep); }
+  .stats{ margin-bottom:12px; }
+  .stat{ padding:8px 14px; }
+  .stat .n{ font-size:20px; color:var(--accent-deep); }
+  thead th{ background:var(--accent-soft); color:var(--accent-deep); padding:5px 10px; border-bottom:2px solid var(--accent); }
+  th.num{ text-align:right; }
+  tbody td{ padding:3px 10px; }
+  tbody tr:hover{ background:var(--accent-soft); }
+  td.nw{ white-space:nowrap; }
+  .badge.settled{ background:#ececf0; color:#666; }
+  tbody tr.r-settled{ border-left-color:#b8b8c4; color:#777; }
+  .btn-primary{ background:var(--accent-mid); box-shadow:none; }
+  header .btn-ghost{ background:rgba(255,255,255,.14); color:#fff; border:1px solid rgba(255,255,255,.4); }
+  header .btn-ghost:hover{ background:rgba(255,255,255,.26); }
+  header .btn-primary{ background:#fff; color:var(--accent-deep); }
+  header .sub{ color:rgba(255,255,255,.8); }
+  header .company{ font-size:13px; font-weight:700; color:rgba(255,255,255,.85); margin-bottom:1px; }
+  .print-header{ display:none; }
+  @media print{
+    @page{ size:A4 landscape; margin:10mm; }
+    body{ background:#fff; font-size:12px; }
+    header, .no-print, .overlay, .toast{ display:none !important; }
+    .print-header{ display:block; margin-bottom:14px; }
+    .print-header h1{ font-size:18px; margin:0 0 2px; color:#000; }
+    .print-header .meta{ font-size:12px; color:#333; }
+    .wrap{ padding:0; max-width:100%; }
+    .panel{ border:none; box-shadow:none; padding:0; margin-bottom:16px; }
+    table{ font-size:9px; width:100%; }
+    th, td{ word-break:break-word; padding:3px 4px !important; }
+    thead th{ white-space:normal !important; }
+    .panel{ overflow:visible !important; }
+    .stat .l{ font-size:9px; }
+    .stats{ margin-bottom:10px; }
+    .stat{ padding:6px 10px; }
+    .stat .n{ font-size:13px; }
+    thead th{ background:#eee !important; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+    tbody tr{ border-left:none; }
+    tbody button{ display:none !important; }
+    .badge{ -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  }
+
+  .overlay{
+    position:fixed; inset:0; background:rgba(20,26,34,.5); display:none;
+    align-items:flex-start; justify-content:center; padding:40px 16px; overflow:auto; z-index:50;
+  }
+  .overlay.open{ display:flex; }
+  .modal{ background:#fff; border-radius:16px; width:100%; max-width:560px; padding:22px 24px; border-top:5px solid var(--violet); }
+  .modal h3{ margin:0 0 4px; font-size:17px; color:var(--navy); font-weight:800; }
+  .modal .vendor{ font-size:13px; color:var(--ink-soft); margin-bottom:16px; }
+  .field{ margin-bottom:12px; }
+  .field label{ display:block; margin-bottom:4px; }
+  .field input, .field select, .field textarea{ width:100%; }
+  .field-row{ display:flex; gap:10px; }
+  .field-row .field{ flex:1; }
+  .date-wrap{ position:relative; display:flex; gap:6px; align-items:stretch; }
+  .date-wrap .date-be{ flex:1; min-width:0; }
+  .date-wrap .btn-cal{ padding:0 12px; font-size:16px; border-radius:4px; }
+  .date-wrap .date-pick{ position:absolute; left:0; bottom:0; width:1px; height:1px; opacity:0; pointer-events:none; padding:0; border:0; }
+  .check-line{ display:flex; align-items:center; gap:8px; margin-bottom:12px; }
+  .check-line label{ color:var(--ink); font-size:14px; }
+  .modal-actions{ display:flex; justify-content:flex-end; gap:8px; margin-top:18px; }
+  .hint{ font-size:12px; color:var(--ink-soft); margin-top:14px; }
+
+  .toast{
+    position:fixed; bottom:20px; left:50%; transform:translateX(-50%);
+    background:linear-gradient(120deg, var(--navy-deep), var(--violet)); color:#fff; padding:10px 18px; border-radius:20px;
+    font-size:13.5px; display:none; z-index:60; box-shadow:0 4px 16px rgba(76,47,158,.35);
+  }
+  .toast.show{ display:block; }
+  .toast.err{ background:var(--red); }
+
+  @media screen and (max-width:720px){
+    table thead{ display:none; }
+    table, tbody, tr, td{ display:block; width:100%; }
+    tbody tr{ border:1px solid var(--line); border-radius:6px; margin-bottom:10px; padding:8px 10px; }
+    tbody td{ border:none; padding:4px 0; display:flex; justify-content:space-between; gap:10px; }
+    tbody td::before{ content:attr(data-label); color:var(--ink-soft); font-size:12px; }
+    td.num{ text-align:right; }
+  }
+
+  /* เลยกำหนด / เลือกหลายรายการ / ยอดรวมท้ายตาราง */
+  tbody tr.r-overdue{ border-left-color:var(--red); }
+  .badge.overdue{ background:#fde3e7; color:var(--red); }
+  .stat:nth-child(5){ border-left-color:var(--red); }
+  .selbar{ display:none; align-items:center; gap:10px; flex-wrap:wrap; background:var(--accent-soft); border:1.5px solid var(--accent); border-radius:var(--radius); padding:6px 12px; margin-bottom:8px; }
+  .selbar.show{ display:flex; }
+  th.sel, td.sel{ width:30px; text-align:center; padding-left:6px !important; padding-right:2px !important; }
+  tfoot td{ padding:5px 10px; font-weight:700; background:var(--accent-soft); border-top:2px solid var(--accent); }
+  .btn-danger{ background:#fff; color:var(--red); border:1.5px solid var(--red); margin-right:auto; }
+  .btn-danger:hover{ background:#fde3e7; }
+  .warn-line{ color:var(--red); font-size:12.5px; margin:-10px 0 12px; }
+  @media print{ .selbar{ display:none !important; } }
+
+  .impT{ width:100%; border-collapse:collapse; font-size:12.5px; margin:6px 0 14px; }
+  .impT th,.impT td{ border:1px solid var(--line); padding:4px 7px; text-align:left; }
+  .impT th{ background:var(--accent-soft); position:sticky; top:0; }
+  .impT .num{ text-align:right; white-space:nowrap; }
+  .impOk{ color:var(--green); } .impBad{ color:var(--red); } .impWarn{ color:var(--amber); }
+
+  /* ===== ย่อส่วนหัว/สถิติ/ตัวกรองให้กินพื้นที่น้อยลง (เฉพาะหน้าจอ ไม่กระทบการพิมพ์) ===== */
+  @media screen{
+    header{ padding-top:6px; padding-bottom:6px; border-bottom-width:3px; }
+    header > div:first-child{ display:flex; align-items:baseline; gap:4px 14px; flex-wrap:wrap; }
+    header h1{ font-size:17px; }
+    header .company{ font-size:12px; margin:0; order:2; opacity:.85; }
+    header .sub{ display:none; }
+    header button{ padding:4px 10px; font-size:13px; }
+    .wrap{ padding:10px 32px 40px; }
+    .tabs{ margin-bottom:8px; border-bottom-width:2px; }
+    .tab{ padding:5px 16px; margin-bottom:-2px; font-size:13px; }
+    .stats{ gap:8px; margin-bottom:8px; }
+    .stat{ min-width:130px; padding:4px 12px; display:flex; align-items:baseline; gap:8px; }
+    .stat .n{ font-size:17px; }
+    .stat .l{ margin:0; font-size:12px; }
+    .panel{ padding:8px 12px; margin-bottom:8px; }
+    .panel input[type=text], .panel select{ padding:4px 8px; font-size:13px; }
+    .panel .btn-small{ padding:3px 9px; }
+    .btn-cal{ padding:3px 8px; }
+    .report-filters .date-wrap{ width:150px; }
+    /* ตัวกรองหน้าแรก: รวม 2 แถวเป็นแถวเดียว (ขึ้นบรรทัดใหม่เองเมื่อจอแคบ) */
+    #viewMain > .panel.no-print{ display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; }
+    #viewMain > .panel.no-print > .row, #viewMain > .panel.no-print > .row > .row{ display:contents; }
+    #viewMain #lastSync{ margin-left:auto; order:99; }
+  }
+</style>
+</head>
+<body data-view="main">
+
+<header>
+  <div>
+    <div class="company">V-Pack Printing &amp; Packaging Co., Ltd.</div>
+    <h1>ระบบจ่ายเช็ค / รับวางบิล</h1>
+    <div class="sub">ฐานข้อมูลจาก Google Sheets — นำเข้าจาก Autoflight</div>
+  </div>
+  <div class="row">
+    <button class="btn-ghost btn-small" id="btnConfig">ตั้งค่าการเชื่อมต่อ</button>
+    <button class="btn-ghost btn-small no-print" id="btnPrint">🖨️ พิมพ์รายงาน</button>
+    <button class="btn-ghost btn-small no-print" id="btnImport">📥 นำเข้าใบวางบิล</button>
+    <input type="file" id="importFile" accept=".csv,.CSV,.txt" hidden>
+    <button class="btn-primary" id="btnLoad">↻ ดึงข้อมูลล่าสุด</button>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <div class="panel no-print" id="configPanel" style="display:none">
+    <h2>ตั้งค่าการเชื่อมต่อ Google Sheet</h2>
+    <div class="row">
+      <input type="text" id="apiUrl" placeholder="วาง URL ของ Apps Script Web App ที่นี่" style="flex:1;min-width:280px">
+      <button class="btn-primary btn-small" id="btnSaveUrl">บันทึก</button>
+    </div>
+    <div class="hint">URL นี้ได้จากการ Deploy สคริปต์ Google Apps Script เป็น Web App (ดูวิธีตั้งค่าด้านล่างสุดของหน้านี้) — ไฟล์นี้ฝัง URL ไว้ให้แล้ว ไม่ต้องกรอกอะไร — ช่องนี้ใช้เฉพาะตอนเปลี่ยนไปใช้ URL อื่น (ถ้าล้างช่องแล้วบันทึก จะกลับมาใช้ URL ที่ฝังไว้)</div>
+  </div>
+
+  <div class="tabs no-print">
+    <button class="tab active" data-view="main">รายการวางบิล / บันทึกจ่าย</button>
+    <button class="tab" data-view="report">รายงาน</button>
+  </div>
+
+  <div class="print-header">
+    <div style="font-size:13px;font-weight:700;color:#000;margin-bottom:2px">V-Pack Printing &amp; Packaging Co., Ltd.</div>
+    <h1 id="printTitle">รายงานการจ่ายเช็ค / รับวางบิล</h1>
+    <div class="meta" id="printMeta"></div>
+  </div>
+
+  <!-- ===== แท็บ 1: รายการวางบิล / บันทึกจ่าย ===== -->
+  <div class="view active" id="viewMain">
+    <div class="stats" id="stats"></div>
+
+    <div class="panel no-print">
+      <div class="row" style="justify-content:space-between">
+        <div class="row">
+          <label>แสดง:</label>
+          <select id="filterStatus">
+            <option value="wait">รอจ่ายเท่านั้น</option>
+            <option value="all">ทั้งหมด</option>
+            <option value="paid">จ่ายแล้วเท่านั้น</option>
+          <option value="settled">ชำระแล้วในระบบบัญชี (P)</option>
+          </select>
+          <input type="text" id="filterVendor" placeholder="ค้นหาชื่อ/รหัสผู้จำหน่าย" style="width:220px">
+        </div>
+        <div class="sub" id="lastSync" style="color:var(--ink-soft);font-size:12.5px"></div>
+      </div>
+      <div class="row report-filters" style="margin-top:10px">
+        <label>กรองตาม</label>
+        <select id="lfField">
+          <option value="วันที่เอกสาร">วันที่เอกสาร</option>
+          <option value="วันนัดจ่าย">วันนัดจ่าย</option>
+        </select>
+        <label>ตั้งแต่</label>
+        <div class="date-wrap">
+          <input type="text" id="lfFrom" class="date-be" inputmode="numeric" maxlength="10" placeholder="วว/ดด/ปปปป" autocomplete="off">
+          <button type="button" class="btn-ghost btn-cal" data-target="lfFrom" title="เลือกจากปฏิทิน">📅</button>
+          <input type="date" class="date-pick" tabindex="-1" aria-hidden="true">
+        </div>
+        <label>ถึง</label>
+        <div class="date-wrap">
+          <input type="text" id="lfTo" class="date-be" inputmode="numeric" maxlength="10" placeholder="วว/ดด/ปปปป" autocomplete="off">
+          <button type="button" class="btn-ghost btn-cal" data-target="lfTo" title="เลือกจากปฏิทิน">📅</button>
+          <input type="date" class="date-pick" tabindex="-1" aria-hidden="true">
+        </div>
+        <button class="btn-ghost btn-small" id="lfThisMonth">เดือนนี้</button>
+        <button class="btn-ghost btn-small" id="lfLastMonth">เดือนที่แล้ว</button>
+        <button class="btn-ghost btn-small" id="lfClear">ล้างวันที่</button>
+      </div>
+    </div>
+
+    <div class="selbar" id="selBar">
+      <span id="selInfo"></span>
+      <button class="btn-primary btn-small" id="btnPaySel">บันทึกจ่ายรายการที่เลือก (เช็ค/เงินสดใบเดียว)</button>
+      <button class="btn-ghost btn-small" id="btnClearSel">ล้างที่เลือก</button>
+    </div>
+
+    <div class="panel" style="padding:0;overflow:auto">
+      <table id="tbl">
+        <thead><tr><th class="sel no-print"><input type="checkbox" id="selAll" title="เลือกทุกรายการรอจ่ายที่แสดงอยู่"></th><th>วันที่เอกสาร</th><th>วันนัดจ่าย</th><th>เลขที่อ้างอิง</th><th>ผู้จำหน่าย</th><th class="num">ยอดเงิน</th><th>สถานะ</th><th></th></tr></thead>
+        <tbody id="tbody"></tbody>
+        <tfoot id="tfoot"></tfoot>
+      </table>
+      <div class="empty" id="emptyMsg" style="display:none">ยังไม่มีข้อมูล — กด "ดึงข้อมูลล่าสุด" ด้านบน</div>
+    </div>
+
+    <details class="panel no-print">
+      <summary style="cursor:pointer;font-weight:700;color:var(--accent-deep)">วิธีตั้งค่า (ทำครั้งเดียว)</summary>
+      <ol style="font-size:13.5px;color:var(--ink-soft);line-height:1.9;padding-left:18px">
+        <li>เปิด Google Sheet ที่จะใช้เป็นฐานข้อมูล สร้างชีตชื่อ <b>BillPayments</b> แล้ววางหัวตารางตามที่ให้ไว้ในคำตอบ</li>
+        <li>เพิ่มหัวคอลัมน์ <b>วันที่ในเช็ค</b> และ <b>จำนวนเงินในเช็ค</b> ต่อท้ายคอลัมน์สุดท้ายของชีต — ถ้าหัวคอลัมน์สะกดไม่ตรง ค่านั้นจะไม่ถูกบันทึก (ช่องว่างในหัวคอลัมน์ไม่มีผล) · ถ้าอยากรู้ว่าแต่ละแถวบันทึกเมื่อไร เพิ่มคอลัมน์ <b>บันทึกล่าสุด</b> ได้ (ไม่บังคับ)</li>
+        <li>ห้ามแทรก/ลบ/เรียง (Sort) แถวในชีต BillPayments — ถ้าจำเป็นต้องทำ ให้กด "ดึงข้อมูลล่าสุด" ใหม่ทุกครั้งก่อนบันทึกจ่าย (ระบบจะเตือนและไม่บันทึก ถ้าแถวไม่ตรงกับใบวางบิลเดิม)</li>
+        <li>วางข้อมูลที่ export จาก Autoflight ต่อท้ายแถวเดิม (คอลัมน์ A–G: สถานะ, วันนัดจ่าย, วันที่, ใบรับวางบิล, รหัสผู้จำหน่าย, ชื่อผู้จำหน่าย, ยอดเงิน — ไม่ต้องวางแถว "รวมทั้งสิ้น") ทุกครั้งที่มีรอบรับวางบิลใหม่ (หรือกดปุ่ม 📥 นำเข้าใบวางบิล ด้านบนแทนการวางเอง)</li>
+        <li>เมนู Extensions → Apps Script วางโค้ดที่ให้ไว้ในคำตอบ แล้ว Deploy → New deployment → Web app (Execute as: Me, Who has access: Anyone) คัดลอก URL ที่ได้ — <b>ครั้งต่อไปที่แก้โค้ด</b> ให้ใช้ Deploy → Manage deployments → ✏️ → Version: New version → Deploy (URL เดิมไม่เปลี่ยน)</li>
+        <li>นำ URL มาวางในช่อง "ตั้งค่าการเชื่อมต่อ" ด้านบนของหน้านี้ครั้งเดียว (เก็บไว้ในเครื่อง)</li>
+      </ol>
+    </details>
+  </div>
+
+  <!-- ===== แท็บ 2: รายงาน (เฉพาะรายการที่จ่ายแล้ว) ===== -->
+  <div class="view" id="viewReport">
+    <div class="panel no-print">
+      <div class="row report-filters">
+        <label>กรองตาม</label>
+        <select id="rField">
+          <option value="วันที่รับ">วันที่รับ</option>
+          <option value="วันที่ในเช็ค">วันที่ในเช็ค</option>
+        </select>
+        <label>ตั้งแต่</label>
+        <div class="date-wrap">
+          <input type="text" id="rFrom" class="date-be" inputmode="numeric" maxlength="10" placeholder="วว/ดด/ปปปป" autocomplete="off">
+          <button type="button" class="btn-ghost btn-cal" data-target="rFrom" title="เลือกจากปฏิทิน">📅</button>
+          <input type="date" class="date-pick" tabindex="-1" aria-hidden="true">
+        </div>
+        <label>ถึง</label>
+        <div class="date-wrap">
+          <input type="text" id="rTo" class="date-be" inputmode="numeric" maxlength="10" placeholder="วว/ดด/ปปปป" autocomplete="off">
+          <button type="button" class="btn-ghost btn-cal" data-target="rTo" title="เลือกจากปฏิทิน">📅</button>
+          <input type="date" class="date-pick" tabindex="-1" aria-hidden="true">
+        </div>
+        <button class="btn-ghost btn-small" id="rThisMonth">เดือนนี้</button>
+        <button class="btn-ghost btn-small" id="rLastMonth">เดือนที่แล้ว</button>
+        <button class="btn-ghost btn-small" id="rClear">ล้างวันที่</button>
+      </div>
+      <div class="row report-filters" style="margin-top:12px">
+        <label>วิธีจ่าย</label>
+        <select id="rMethod">
+          <option value="all">ทั้งหมด</option>
+          <option value="เช็ค">เช็ค</option>
+          <option value="เงินสด">เงินสด</option>
+        </select>
+        <input type="text" id="rSearch" placeholder="ค้นหาชื่อ/รหัสผู้จำหน่าย/เลขที่เช็ค" style="width:280px">
+        <span class="grow"></span>
+        <button class="btn-ghost btn-small" id="rCsv">⬇ ส่งออก CSV (เปิดใน Excel)</button>
+        <button class="btn-primary btn-small" id="rPrint">🖨️ พิมพ์รายงาน</button>
+      </div>
+    </div>
+
+    <div class="stats" id="rStats"></div>
+
+    <div class="panel" style="padding:0;overflow:auto">
+      <table id="rTbl">
+        <thead><tr><th>วันที่เอกสาร</th><th>วันนัดจ่าย</th><th>วันที่รับ</th><th>ผู้จำหน่าย</th><th>เลขที่อ้างอิง</th><th class="num">ยอดเงิน</th><th class="num">หัก ณ ที่จ่าย</th><th class="num">ยอดจ่ายสุทธิ</th><th>วิธีจ่าย</th><th>เลขที่เช็ค</th><th>วันที่ในเช็ค</th><th class="num">จำนวนเงินในเช็ค</th><th>ผู้รับ</th><th>หมายเหตุ</th></tr></thead>
+        <tbody id="rBody"></tbody>
+      </table>
+      <div class="empty" id="rEmpty" style="display:none">ไม่มีรายการที่จ่ายแล้วตามเงื่อนไขที่เลือก</div>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <h3 id="mTitle">บันทึกการจ่าย</h3>
+    <div class="vendor" id="mVendor"></div>
+    <div class="warn-line" id="mWarn" style="display:none"></div>
+
+    <div class="field">
+      <label>วิธีจ่าย</label>
+      <select id="mMethod">
+        <option value="เช็ค">เช็ค</option>
+        <option value="เงินสด">เงินสด</option>
+      </select>
+    </div>
+
+    <div class="field-row" id="checkNoWrap">
+      <div class="field"><label>เลขที่เช็ค</label><input type="text" id="mCheckNo"></div>
+      <div class="field"><label>วันที่ในเช็ค</label>
+        <div class="date-wrap">
+          <input type="text" id="mCheckDate" class="date-be" inputmode="numeric" maxlength="10" placeholder="วว/ดด/ปปปป" autocomplete="off">
+          <button type="button" class="btn-ghost btn-cal" data-target="mCheckDate" title="เลือกจากปฏิทิน">📅</button>
+          <input type="date" class="date-pick" tabindex="-1" aria-hidden="true">
+        </div>
+      </div>
+      <div class="field"><label>จำนวนเงินในเช็ค</label><input type="text" id="mCheckAmt" inputmode="decimal" placeholder="เช่น 15000.00"></div>
+    </div>
+    <div class="hint" id="chkDateHint" style="display:none;color:var(--red);margin:-4px 0 12px">ยังไม่พบคอลัมน์ "วันที่ในเช็ค" ในชีต BillPayments — ให้เพิ่มหัวคอลัมน์ชื่อนี้ก่อน ไม่เช่นนั้นวันที่ในเช็คจะไม่ถูกบันทึก</div>
+
+    <div class="field"><label>วันที่รับ</label>
+      <div class="date-wrap">
+        <input type="text" id="mDate" class="date-be" inputmode="numeric" maxlength="10" placeholder="วว/ดด/ปปปป" autocomplete="off">
+        <button type="button" class="btn-ghost btn-cal" data-target="mDate" title="เลือกจากปฏิทิน">📅</button>
+        <input type="date" class="date-pick" tabindex="-1" aria-hidden="true">
+      </div>
+    </div>
+
+    <div id="whtBlock">
+      <div class="check-line">
+        <input type="checkbox" id="mWht">
+        <label for="mWht">มีการหัก ณ ที่จ่าย</label>
+      </div>
+      <div class="field" id="whtAmtWrap" style="display:none">
+        <label>ยอดหัก ณ ที่จ่าย (บาท)</label>
+        <input type="number" id="mWhtAmt" step="0.01">
+      </div>
+    </div>
+    <div class="hint" id="batchHint" style="display:none;margin:-4px 0 12px">จ่ายหลายรายการ: หัก ณ ที่จ่ายใช้ตามที่บันทึกไว้ของแต่ละรายการ — ถ้าต้องแก้ยอดหัก ให้บันทึกทีละรายการ</div>
+
+    <div class="field"><label>ผู้รับเช็ค/เงินสด</label><input type="text" id="mReceiver"></div>
+
+    <div class="check-line">
+      <input type="checkbox" id="mNewRound">
+      <label for="mNewRound">มีการวางบิลรอบใหม่</label>
+    </div>
+    <div class="field" id="newRoundWrap" style="display:none">
+      <label>วันนัดจ่ายรอบใหม่ (วว/ดด/ปปปป พ.ศ.)</label>
+      <div class="date-wrap">
+        <input type="text" id="mNewRoundDate" class="date-be" inputmode="numeric" maxlength="10" placeholder="วว/ดด/ปปปป" autocomplete="off">
+        <button type="button" class="btn-ghost btn-cal" data-target="mNewRoundDate" title="เลือกจากปฏิทิน">📅</button>
+        <input type="date" class="date-pick" tabindex="-1" aria-hidden="true">
+      </div>
+    </div>
+
+    <div class="field"><label>หมายเหตุ</label><textarea id="mNote" rows="2"></textarea></div>
+
+    <div class="modal-actions">
+      <button class="btn-danger" id="btnUnpay" style="display:none" title="กลับเป็นรอจ่าย และล้างข้อมูลเช็ค">ยกเลิกการจ่าย</button>
+      <button class="btn-ghost" id="btnCancel">ปิด</button>
+      <button class="btn-primary" id="btnSave">บันทึกการจ่าย</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="impOverlay">
+  <div class="modal" style="max-width:1000px;max-height:92vh;display:flex;flex-direction:column">
+    <h3>นำเข้าใบรับวางบิลซื้อ (PLAYLST2.CSV)</h3>
+    <div class="vendor" id="impSummary"></div>
+    <div id="impBody" style="overflow:auto;flex:1"></div>
+    <div class="modal-actions">
+      <button class="btn-ghost" id="impCancel">ปิด</button>
+      <button class="btn-primary" id="impGo">นำเข้า</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const LS_KEY = 'bp_api_url';
+let rows = [];
+let openRows = [];          // รายการที่เปิดในหน้าบันทึกจ่าย (1 รายการ หรือหลายรายการเช็คใบเดียว)
+const selected = new Set(); // rowId ที่ติ๊กเลือกไว้
+let lastVisibleWait = [];
+let chkAmtAuto = true;      // จำนวนเงินในเช็คคำนวณให้อัตโนมัติ จนกว่าผู้ใช้จะแก้เอง
+
+const $ = s => document.querySelector(s);
+let toastTimer = null;
+const toast = (msg, err) => {
+  const t = $('#toast'); t.textContent = msg; t.className = 'toast show' + (err ? ' err' : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.className = 'toast', err ? 7000 : 2600); // ข้อความเตือนค้างนานขึ้นให้อ่านทัน
+};
+const round2 = n => Math.round((Number(n) || 0) * 100) / 100;
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad2 = n => String(n).padStart(2,'0');
+const isoRe = /^\d{4}-\d{2}-\d{2}T/;
+
+// ตรวจวันที่จริง (กันกรณีเช่น 31/02) ปี >= 2400 ถือว่าเป็น พ.ศ. แล้วแปลงเป็น ค.ศ.
+function makeDate(y, mo, d){
+  if(y >= 2400) y -= 543;
+  const t = new Date(y, mo - 1, d);
+  if(t.getFullYear() !== y || t.getMonth() !== mo - 1 || t.getDate() !== d) return null;
+  return { y, m: mo, d };
+}
+// รับค่าจากชีตหรือช่องกรอกได้หลายรูปแบบ -> {y (ค.ศ.), m, d} หรือ null
+function parseDateAny(v){
+  if(!v) return null;
+  const s = String(v).trim();
+  let m;
+  if(isoRe.test(s)){                       // Google Sheets ส่งเซลล์วันที่มาแบบ 2026-09-22T17:00:00.000Z
+    const d = new Date(s);
+    if(isNaN(d)) return null;
+    const yy = d.getFullYear();   // ชีตอาจอ่าน 8-09-2569 เป็นปี ค.ศ. 2569 -> ถือเป็น พ.ศ.
+    return { y: yy >= 2400 ? yy - 543 : yy, m: d.getMonth() + 1, d: d.getDate() };
+  }
+  if((m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/))) return makeDate(+m[1], +m[2], +m[3]);
+  if((m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/))) return makeDate(+m[3], +m[2], +m[1]);
+  if((m = s.match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/))) return makeDate(+m[3], +m[2], +m[1]);
+  return null;
+}
+// แสดงผลเป็น วว/ดด/ปปปป (พ.ศ.) เช่น 23/09/2569 — ถ้าอ่านไม่ออกจะแสดงค่าเดิม
+function fmtDate(v){
+  if(!v) return '';
+  const p = parseDateAny(v);
+  return p ? `${pad2(p.d)}/${pad2(p.m)}/${p.y + 543}` : String(v);
+}
+// ค่าที่จะส่งไปเก็บในชีต: yyyy-mm-dd (ค.ศ.) เพื่อให้ Google Sheets รู้จักเป็นวันที่จริง
+function toYMD(v){
+  const p = parseDateAny(v);
+  return p ? `${p.y}-${pad2(p.m)}-${pad2(p.d)}` : '';
+}
+function todayBE(){
+  const n = new Date();
+  return `${pad2(n.getDate())}/${pad2(n.getMonth() + 1)}/${n.getFullYear() + 543}`;
+}
+// พิมพ์เฉพาะตัวเลข ระบบเติม / ให้เอง
+function maskDate(e){
+  const d = e.target.value.replace(/\D/g, '').slice(0, 8);
+  e.target.value = d.length > 4 ? `${d.slice(0,2)}/${d.slice(2,4)}/${d.slice(4)}`
+                 : d.length > 2 ? `${d.slice(0,2)}/${d.slice(2)}` : d;
+}
+document.querySelectorAll('.date-be').forEach(el => el.addEventListener('input', maskDate));
+// ปุ่ม 📅 เปิดปฏิทินของเบราว์เซอร์ แล้วแปลงผลที่เลือกเป็น พ.ศ. ใส่ช่อง
+document.querySelectorAll('.btn-cal').forEach(btn => {
+  const target = document.getElementById(btn.dataset.target);
+  const pick = btn.parentElement.querySelector('.date-pick');
+  if(typeof pick.showPicker !== 'function'){ btn.style.display = 'none'; return; }
+  btn.onclick = () => {
+    pick.value = toYMD(target.value);
+    try{ pick.showPicker(); }catch(e){}
+  };
+  pick.onchange = () => { if(pick.value){ target.value = fmtDate(pick.value); target.dispatchEvent(new Event('input', {bubbles:true})); } };
+});
+const whtOf = r => Number(r['หักณที่จ่าย'] || 0) || 0;
+const netOf = r => {
+  const n = r['ยอดจ่ายสุทธิ'];
+  return (n === '' || n == null) ? Number(r['ยอดเงิน'] || 0) - whtOf(r) : (Number(n) || 0);
+};
+const money = n => (Number(n)||0).toLocaleString('th-TH', {minimumFractionDigits:2, maximumFractionDigits:2});
+
+// เลขที่อ้างอิงที่ชีตแปลงเป็นวันที่เอง -> แสดงกลับเป็น dd-mm-yyyy ตามที่ export มา
+const refFmt = v => { const t = String(v ?? ''); if(!isoRe.test(t)) return t; const d = new Date(t); return isNaN(d) ? t : `${pad2(d.getDate())}-${pad2(d.getMonth()+1)}-${d.getFullYear()}`; };
+// สถานะจากชีต: 'จ่ายแล้ว' = บันทึกจ่ายในระบบนี้, 'ชำระแล้ว' = P จากโปรแกรมบัญชี, อื่นๆ = รอจ่าย
+const stateOf = r => r['สถานะ'] === 'จ่ายแล้ว' ? 'paid' : r['สถานะ'] === 'ชำระแล้ว' ? 'settled' : 'wait';
+const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbyuWLyoXR6lfc-8P_hpCqEIqmBw0ssEQNb_CrcOhC7p7Ulba2JAQUUt3T6IQNlIrify/exec'; // URL ที่ฝังไว้ในไฟล์ — ไม่ต้องวางเอง
+function apiUrl(){ return localStorage.getItem(LS_KEY) || DEFAULT_API_URL; }
+
+$('#btnConfig').onclick = () => {
+  const p = $('#configPanel');
+  p.style.display = p.style.display === 'none' ? 'block' : 'none';
+  $('#apiUrl').value = apiUrl();
+};
+$('#btnSaveUrl').onclick = () => {
+  localStorage.setItem(LS_KEY, $('#apiUrl').value.trim());
+  toast('บันทึก URL แล้ว');
+  $('#configPanel').style.display = 'none';
+};
+
+const NUM_KEYS = ['ยอดเงิน','หักณที่จ่าย','ยอดจ่ายสุทธิ','จำนวนเงินในเช็ค'];
+function normRow(r){
+  if((r['วันที่เอกสาร'] ?? '') === '' && r['วันที่'] != null) r['วันที่เอกสาร'] = r['วันที่'];       // หัวคอลัมน์ตาม export
+  if((r['เลขที่อ้างอิง'] ?? '') === '' && r['ใบรับวางบิล'] != null) r['เลขที่อ้างอิง'] = r['ใบรับวางบิล'];
+  NUM_KEYS.forEach(k => { if(typeof r[k] === 'string' && r[k].trim() !== ''){ const n = Number(r[k].replace(/,/g, '')); if(isFinite(n)) r[k] = n; } });
+  const st = String(r['สถานะ'] ?? '').trim();
+  r['สถานะ'] = (st === 'P' || st === 'p') ? 'ชำระแล้ว' : (st === '1' || st === '') ? 'รอจ่าย' : st;
+  return r;
+}
+async function fetchRows(){
+  const res = await fetch(apiUrl());
+  const data = await res.json();
+  if(!Array.isArray(data)) throw new Error('unexpected response');
+  return data.map(normRow);
+}
+
+async function loadData(){
+  const url = apiUrl();
+  if(!url){ toast('กรุณาตั้งค่า URL การเชื่อมต่อก่อน', true); $('#configPanel').style.display='block'; return; }
+  toast('กำลังดึงข้อมูล...');
+  try{
+    rows = await fetchRows();
+    $('#lastSync').textContent = 'ดึงข้อมูลล่าสุด: ' + new Date().toLocaleString('th-TH');
+    render();
+    toast('ดึงข้อมูลสำเร็จ ' + rows.length + ' รายการ');
+  }catch(err){
+    toast('ดึงข้อมูลไม่สำเร็จ ตรวจสอบ URL และสิทธิ์การเข้าถึง', true);
+  }
+}
+$('#btnLoad').onclick = loadData;
+
+function render(){
+  const statusF = $('#filterStatus').value;
+  const vendorF = $('#filterVendor').value.trim().toLowerCase();
+  const lfField = $('#lfField').value;
+  const lfFrom = toYMD($('#lfFrom').value), lfTo = toYMD($('#lfTo').value);
+  let list = rows.filter(r => {
+    if(statusF !== 'all' && stateOf(r) !== statusF) return false;
+    if(vendorF){
+      const hay = ((r['ชื่อผู้จำหน่าย']||'') + (r['รหัสผู้จำหน่าย']||'')).toLowerCase();
+      if(!hay.includes(vendorF)) return false;
+    }
+    if(lfFrom || lfTo){
+      const d = toYMD(r[lfField]);
+      if(!d) return false;
+      if(lfFrom && d < lfFrom) return false;
+      if(lfTo && d > lfTo) return false;
+    }
+    return true;
+  });
+  // เรียงตามวันนัดจ่าย (ใกล้ถึงก่อน) แล้วตามชื่อผู้จำหน่าย
+  list.sort((a, b) => (toYMD(a['วันนัดจ่าย']) || '9999').localeCompare(toYMD(b['วันนัดจ่าย']) || '9999') ||
+    String(a['ชื่อผู้จำหน่าย'] || '').localeCompare(String(b['ชื่อผู้จำหน่าย'] || ''), 'th'));
+
+  // เก็บเฉพาะรายการที่เลือกซึ่งยังรอจ่ายและยังแสดงอยู่
+  lastVisibleWait = list.filter(r => stateOf(r) === 'wait').map(r => r.rowId);
+  const vis = new Set(lastVisibleWait);
+  [...selected].forEach(id => { if(!vis.has(id)) selected.delete(id); });
+
+  const today = ymd(new Date());
+  const n7 = new Date(); n7.setDate(n7.getDate() + 7); const soon = ymd(n7);
+  const isOverdue = r => { const d = toYMD(r['วันนัดจ่าย']); return stateOf(r) === 'wait' && d && d < today; };
+
+  const tbody = $('#tbody');
+  tbody.innerHTML = '';
+  $('#emptyMsg').style.display = list.length ? 'none' : 'block';
+
+  list.forEach(r => {
+    const st = stateOf(r), isPaid = st === 'paid', od = isOverdue(r);
+    const tr = document.createElement('tr');
+    tr.className = 'r-' + (od ? 'overdue' : st);
+    const badge = od ? '<span class="badge overdue">เลยกำหนด</span>'
+      : `<span class="badge ${st}">${{paid:'จ่ายแล้ว', settled:'ชำระแล้ว (บัญชี)', wait:'รอจ่าย'}[st]}</span>`;
+    tr.innerHTML = `
+      <td class="sel no-print" data-label="เลือก">${st === 'wait' ? `<input type="checkbox" class="rowSel"${selected.has(r.rowId) ? ' checked' : ''}>` : ''}</td>
+      <td class="nw" data-label="วันที่เอกสาร">${esc(fmtDate(r['วันที่เอกสาร']))}</td>
+      <td class="nw" data-label="วันนัดจ่าย">${esc(fmtDate(r['วันนัดจ่าย']))}</td>
+      <td class="nw" data-label="เลขที่อ้างอิง">${esc(refFmt(r['เลขที่อ้างอิง']))}</td>
+      <td data-label="ผู้จำหน่าย">${esc(r['ชื่อผู้จำหน่าย'])}</td>
+      <td class="num nw" data-label="ยอดเงิน">${money(r['ยอดเงิน'])}</td>
+      <td class="nw" data-label="สถานะ">${badge}${isPaid && r['เลขที่เช็ค'] ? ` <span style="font-size:12px;color:var(--ink-soft)">เช็ค ${esc(r['เลขที่เช็ค'])}</span>` : ''}</td>
+      <td class="nw"></td>`;
+    const cb = tr.querySelector('.rowSel');
+    if(cb) cb.onchange = () => { cb.checked ? selected.add(r.rowId) : selected.delete(r.rowId); updateSelBar(); };
+    const btn = document.createElement('button');
+    btn.className = 'btn-row-action';
+    btn.textContent = isPaid ? 'แก้ไข' : 'บันทึกจ่าย';
+    btn.onclick = () => openModal([r]);
+    if(st !== 'settled') tr.lastElementChild.appendChild(btn);
+    tbody.appendChild(tr);
+  });
+  const shownAmt = list.reduce((s, r) => s + (Number(r['ยอดเงิน']) || 0), 0);
+  $('#tfoot').innerHTML = list.length ? `<tr><td class="sel no-print"></td><td colspan="4">รวมที่แสดง ${list.length} รายการ</td><td class="num nw">${money(shownAmt)}</td><td colspan="2"></td></tr>` : '';
+  updateSelBar();
+
+  const total = rows.length;
+  const paid = rows.filter(r => r['สถานะ'] === 'จ่ายแล้ว').length;
+  const waitRows = rows.filter(r => stateOf(r) === 'wait');
+  const waitAmt = waitRows.reduce((s,r)=>s+Number(r['ยอดเงิน']||0),0);
+  const odRows = waitRows.filter(isOverdue);
+  const soonRows = waitRows.filter(r => { const d = toYMD(r['วันนัดจ่าย']); return d && d >= today && d <= soon; });
+  $('#stats').innerHTML = `
+    <div class="stat"><div class="n">${total}</div><div class="l">รายการทั้งหมด</div></div>
+    <div class="stat"><div class="n">${waitRows.length}</div><div class="l">รอจ่าย</div></div>
+    <div class="stat"><div class="n">${paid}</div><div class="l">จ่ายแล้ว</div></div>
+    <div class="stat"><div class="n">${money(waitAmt)}</div><div class="l">ยอดรอจ่าย (บาท)</div></div>
+    <div class="stat"><div class="n">${odRows.length}</div><div class="l">เลยกำหนดจ่าย · ครบใน 7 วัน ${soonRows.length} รายการ (${money(soonRows.reduce((s,r)=>s+Number(r['ยอดเงิน']||0),0))})</div></div>`;
+  renderReport();
+}
+
+// ---------- เลือกหลายรายการ -> จ่ายด้วยเช็ค/เงินสดใบเดียว ----------
+function updateSelBar(){
+  const list = rows.filter(r => selected.has(r.rowId));
+  $('#selBar').classList.toggle('show', list.length > 0);
+  const vendors = new Set(list.map(r => r['ชื่อผู้จำหน่าย']));
+  $('#selInfo').innerHTML = `เลือก <b>${list.length}</b> รายการ · ยอดจ่ายสุทธิรวม <b>${money(list.reduce((s, r) => s + netOf(r), 0))}</b> บาท` +
+    (vendors.size > 1 ? ` · <span style="color:var(--red)">มี ${vendors.size} ผู้จำหน่าย</span>` : '');
+  const sa = $('#selAll');
+  const n = lastVisibleWait.filter(id => selected.has(id)).length;
+  sa.checked = n > 0 && n === lastVisibleWait.length;
+  sa.indeterminate = n > 0 && n < lastVisibleWait.length;
+}
+$('#selAll').onchange = e => {
+  lastVisibleWait.forEach(id => e.target.checked ? selected.add(id) : selected.delete(id));
+  render();
+};
+$('#btnClearSel').onclick = () => { selected.clear(); render(); };
+$('#btnPaySel').onclick = () => {
+  const list = rows.filter(r => selected.has(r.rowId));
+  if(list.length) openModal(list);
+};
+$('#filterStatus').onchange = render;
+$('#filterVendor').oninput = render;
+$('#lfField').onchange = render;
+['#lfFrom', '#lfTo'].forEach(id => $(id).addEventListener('input', render));
+function setListRange(from, to){
+  $('#lfFrom').value = from ? fmtDate(from) : '';
+  $('#lfTo').value = to ? fmtDate(to) : '';
+  render();
+}
+$('#lfThisMonth').onclick = () => {
+  const n = new Date();
+  setListRange(ymd(new Date(n.getFullYear(), n.getMonth(), 1)), ymd(new Date(n.getFullYear(), n.getMonth() + 1, 0)));
+};
+$('#lfLastMonth').onclick = () => {
+  const n = new Date();
+  setListRange(ymd(new Date(n.getFullYear(), n.getMonth() - 1, 1)), ymd(new Date(n.getFullYear(), n.getMonth(), 0)));
+};
+$('#lfClear').onclick = () => setListRange('', '');
+
+function printCurrent(){
+  const now = new Date().toLocaleString('th-TH');
+  if(activeView === 'report'){
+    $('#printTitle').textContent = 'รายงานการจ่ายเช็ค / เงินสด (จ่ายแล้ว)';
+    const from = fmtDate($('#rFrom').value), to = fmtDate($('#rTo').value);
+    const method = $('#rMethod').value, q = $('#rSearch').value.trim();
+    $('#printMeta').textContent = `พิมพ์เมื่อ ${now}` +
+      (from || to ? ` · ${$('#rField').value}: ${from || '-'} ถึง ${to || '-'}` : ' · ทุกช่วงเวลา') +
+      (method !== 'all' ? ` · วิธีจ่าย: ${method}` : '') + (q ? ` · ค้นหา: ${q}` : '');
+  }else{
+    $('#printTitle').textContent = 'รายงานการจ่ายเช็ค / รับวางบิล';
+    const statusLabel = {wait:'รอจ่ายเท่านั้น', all:'ทั้งหมด', paid:'จ่ายแล้วเท่านั้น', settled:'ชำระแล้วในระบบบัญชี'}[$('#filterStatus').value];
+    const vendorLabel = $('#filterVendor').value.trim();
+    $('#printMeta').textContent = `พิมพ์เมื่อ ${now} · ตัวกรอง: ${statusLabel}` + (vendorLabel ? ` · ค้นหา: ${vendorLabel}` : '');
+  }
+  window.print();
+}
+$('#btnPrint').onclick = printCurrent;
+$('#rPrint').onclick = printCurrent;
+
+// ---------- แท็บ ----------
+let activeView = 'main';
+function setView(v){
+  activeView = v; document.body.dataset.view = v;
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.view === v));
+  $('#viewMain').classList.toggle('active', v === 'main');
+  $('#viewReport').classList.toggle('active', v === 'report');
+  if(v === 'report') renderReport();
+}
+document.querySelectorAll('.tab').forEach(t => t.onclick = () => setView(t.dataset.view));
+
+// ---------- แท็บรายงาน ----------
+function reportRows(){
+  const field = $('#rField').value;
+  const from = toYMD($('#rFrom').value), to = toYMD($('#rTo').value);
+  const method = $('#rMethod').value;
+  const q = $('#rSearch').value.trim().toLowerCase();
+  return rows.filter(r => {
+    if(r['สถานะ'] !== 'จ่ายแล้ว') return false;
+    if(method !== 'all' && r['วิธีจ่าย'] !== method) return false;
+    if(from || to){
+      const d = toYMD(r[field]);
+      if(!d) return false;
+      if(from && d < from) return false;
+      if(to && d > to) return false;
+    }
+    if(q){
+      const hay = [r['ชื่อผู้จำหน่าย'], r['รหัสผู้จำหน่าย'], r['เลขที่เช็ค'], r['เลขที่อ้างอิง']].join(' ').toLowerCase();
+      if(!hay.includes(q)) return false;
+    }
+    return true;
+  }).sort((a, b) =>
+    (toYMD(a['วันที่รับ']) || '9999').localeCompare(toYMD(b['วันที่รับ']) || '9999') ||
+    String(a['เลขที่เช็ค'] || '').localeCompare(String(b['เลขที่เช็ค'] || ''), 'th', {numeric:true}));
+}
+
+function renderReport(){
+  const list = reportRows();
+  const body = $('#rBody');
+  body.innerHTML = '';
+  $('#rEmpty').style.display = list.length ? 'none' : 'block';
+  let sumAmt = 0, sumWht = 0, sumNet = 0;
+  list.forEach(r => {
+    const wht = whtOf(r), net = netOf(r), amt = Number(r['ยอดเงิน'] || 0);
+    sumAmt += amt; sumWht += wht; sumNet += net;
+    const tr = document.createElement('tr');
+    tr.className = 'r-paid';
+    tr.innerHTML = `
+      <td class="nw" data-label="วันที่เอกสาร">${esc(fmtDate(r['วันที่เอกสาร']) || '-')}</td>
+      <td class="nw" data-label="วันนัดจ่าย">${esc(fmtDate(r['วันนัดจ่าย']) || '-')}</td>
+      <td class="nw" data-label="วันที่รับ">${esc(fmtDate(r['วันที่รับ']) || '-')}</td>
+      <td data-label="ผู้จำหน่าย">${esc(r['ชื่อผู้จำหน่าย'])}</td>
+      <td class="nw" data-label="เลขที่อ้างอิง">${esc(refFmt(r['เลขที่อ้างอิง']))}</td>
+      <td class="num nw" data-label="ยอดเงิน">${money(amt)}</td>
+      <td class="num nw" data-label="หัก ณ ที่จ่าย">${wht > 0 ? money(wht) : '-'}</td>
+      <td class="num nw" data-label="ยอดจ่ายสุทธิ">${money(net)}</td>
+      <td class="nw" data-label="วิธีจ่าย">${esc(r['วิธีจ่าย'] || '-')}</td>
+      <td class="nw" data-label="เลขที่เช็ค">${esc(r['เลขที่เช็ค'] || '-')}</td>
+      <td class="nw" data-label="วันที่ในเช็ค">${esc(fmtDate(r['วันที่ในเช็ค']) || '-')}</td>
+      <td class="num nw" data-label="จำนวนเงินในเช็ค">${Number(r['จำนวนเงินในเช็ค'])>0 ? money(r['จำนวนเงินในเช็ค']) : '-'}</td>
+      <td data-label="ผู้รับ">${esc(r['ผู้รับ'] || '-')}</td>
+      <td data-label="หมายเหตุ">${esc(r['หมายเหตุ'] || '')}</td>`;
+    body.appendChild(tr);
+  });
+  $('#rStats').innerHTML = `
+    <div class="stat"><div class="n">${list.length}</div><div class="l">รายการที่จ่ายแล้ว</div></div>
+    <div class="stat"><div class="n">${money(sumAmt)}</div><div class="l">ยอดเงินรวม (บาท)</div></div>
+    <div class="stat"><div class="n">${money(sumWht)}</div><div class="l">หัก ณ ที่จ่ายรวม (บาท)</div></div>
+    <div class="stat"><div class="n">${money(sumNet)}</div><div class="l">ยอดจ่ายสุทธิรวม (บาท)</div></div>`;
+}
+
+['#rField', '#rMethod'].forEach(id => $(id).onchange = renderReport);
+['#rFrom', '#rTo', '#rSearch'].forEach(id => $(id).addEventListener('input', renderReport));
+
+function setRange(from, to){
+  $('#rFrom').value = from ? fmtDate(from) : '';
+  $('#rTo').value = to ? fmtDate(to) : '';
+  renderReport();
+}
+const ymd = d => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+$('#rThisMonth').onclick = () => {
+  const n = new Date();
+  setRange(ymd(new Date(n.getFullYear(), n.getMonth(), 1)), ymd(new Date(n.getFullYear(), n.getMonth() + 1, 0)));
+};
+$('#rLastMonth').onclick = () => {
+  const n = new Date();
+  setRange(ymd(new Date(n.getFullYear(), n.getMonth() - 1, 1)), ymd(new Date(n.getFullYear(), n.getMonth(), 0)));
+};
+$('#rClear').onclick = () => setRange('', '');
+
+// ส่งออก CSV (เปิดด้วย Excel ได้ ภาษาไทยไม่เพี้ยน)
+$('#rCsv').onclick = () => {
+  const list = reportRows();
+  if(!list.length){ toast('ไม่มีข้อมูลให้ส่งออก', true); return; }
+  const head = ['วันที่เอกสาร','วันนัดจ่าย','วันที่รับ','ผู้จำหน่าย','เลขที่อ้างอิง','ยอดเงิน','หัก ณ ที่จ่าย','ยอดจ่ายสุทธิ','วิธีจ่าย','เลขที่เช็ค','วันที่ในเช็ค','จำนวนเงินในเช็ค','ผู้รับ','หมายเหตุ'];
+  const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+  const lines = [head.map(q).join(',')].concat(list.map(r => [
+    fmtDate(r['วันที่เอกสาร']), fmtDate(r['วันนัดจ่าย']), fmtDate(r['วันที่รับ']), r['ชื่อผู้จำหน่าย'], refFmt(r['เลขที่อ้างอิง']),
+    Number(r['ยอดเงิน'] || 0).toFixed(2), whtOf(r).toFixed(2), netOf(r).toFixed(2),
+    r['วิธีจ่าย'], r['เลขที่เช็ค'], fmtDate(r['วันที่ในเช็ค']), Number(r['จำนวนเงินในเช็ค'] || 0).toFixed(2), r['ผู้รับ'], r['หมายเหตุ']
+  ].map(q).join(',')));
+  const blob = new Blob(['\ufeff' + lines.join('\r\n')], {type: 'text/csv;charset=utf-8'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `รายงานจ่ายเช็ค-${todayBE().replace(/\//g, '-')}.csv`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+};
+
+// ---------- หน้าบันทึกจ่าย ----------
+// ยอดที่ควรจ่ายจริง (ใช้เติมจำนวนเงินในเช็คให้อัตโนมัติ และเตือนถ้ากรอกไม่ตรง)
+function expectedNet(){
+  if(openRows.length === 1){
+    const amt = Number(openRows[0]['ยอดเงิน']) || 0;
+    return round2(amt - ($('#mWht').checked ? toNum($('#mWhtAmt').value) : 0));
+  }
+  return round2(openRows.reduce((s, r) => s + netOf(r), 0));
+}
+function refreshChkAmt(){ if(chkAmtAuto) $('#mCheckAmt').value = expectedNet().toFixed(2); }
+function toggleMethod(){
+  const isChk = $('#mMethod').value === 'เช็ค';
+  $('#checkNoWrap').style.display = isChk ? '' : 'none';
+  $('#chkDateHint').style.display = (isChk && rows.length && !('วันที่ในเช็ค' in rows[0])) ? 'block' : 'none';
+}
+
+function openModal(list){
+  openRows = list;
+  const one = list.length === 1, r = list[0];
+  const vendors = [...new Set(list.map(x => x['ชื่อผู้จำหน่าย']))];
+  $('#mTitle').textContent = one ? (stateOf(r) === 'paid' ? 'แก้ไขการจ่าย' : 'บันทึกการจ่าย') : `บันทึกจ่าย ${list.length} รายการ (เช็ค/เงินสดใบเดียวกัน)`;
+  $('#mVendor').innerHTML = one
+    ? esc(`${r['ชื่อผู้จำหน่าย']} · เลขที่อ้างอิง ${refFmt(r['เลขที่อ้างอิง'])} · ${money(r['ยอดเงิน'])} บาท`)
+    : esc(vendors.join(', ')) + '<br>' + list.map(x => esc(refFmt(x['เลขที่อ้างอิง'])) + ' (' + money(x['ยอดเงิน']) + ')').join(' · ') +
+      `<br>ยอดเงินรวม <b>${money(list.reduce((s, x) => s + (Number(x['ยอดเงิน']) || 0), 0))}</b> บาท`;
+  $('#mWarn').textContent = 'รายการที่เลือกมีหลายผู้จำหน่าย — ตรวจให้แน่ใจว่าจ่ายด้วยเช็คใบเดียวกันจริง';
+  $('#mWarn').style.display = vendors.length > 1 ? 'block' : 'none';
+  $('#mMethod').value = (one && r['วิธีจ่าย']) || 'เช็ค';
+  $('#mCheckNo').value = one ? (r['เลขที่เช็ค'] || '') : '';
+  $('#mCheckDate').value = one ? fmtDate(r['วันที่ในเช็ค']) : '';
+  $('#mDate').value = (one && fmtDate(r['วันที่รับ'])) || todayBE();
+  $('#mWht').checked = one && whtOf(r) > 0;
+  $('#mWhtAmt').value = one && whtOf(r) > 0 ? whtOf(r) : '';
+  $('#whtAmtWrap').style.display = $('#mWht').checked ? 'block' : 'none';
+  $('#whtBlock').style.display = one ? '' : 'none';
+  $('#batchHint').style.display = one ? 'none' : 'block';
+  $('#mReceiver').value = one ? (r['ผู้รับ'] || '') : '';
+  $('#mNewRound').checked = one && r['วางบิลรอบใหม่'] === 'Y';
+  $('#mNewRoundDate').value = one ? fmtDate(r['วันนัดจ่ายรอบใหม่']) : '';
+  $('#newRoundWrap').style.display = $('#mNewRound').checked ? 'block' : 'none';
+  $('#mNote').value = one ? (r['หมายเหตุ'] || '') : '';
+  $('#mNote').placeholder = one ? '' : 'เว้นว่าง = คงหมายเหตุเดิมของแต่ละรายการ';
+  const saved = one ? r['จำนวนเงินในเช็ค'] : '';
+  chkAmtAuto = saved === '' || saved == null || Number(saved) === 0;
+  $('#mCheckAmt').value = chkAmtAuto ? '' : saved;
+  refreshChkAmt();
+  toggleMethod();
+  $('#btnUnpay').style.display = one && stateOf(r) === 'paid' ? '' : 'none';
+  $('#overlay').classList.add('open');
+}
+$('#btnCancel').onclick = () => $('#overlay').classList.remove('open');
+$('#mWht').onchange = e => { $('#whtAmtWrap').style.display = e.target.checked ? 'block' : 'none'; refreshChkAmt(); };
+$('#mWhtAmt').addEventListener('input', refreshChkAmt);
+$('#mCheckAmt').addEventListener('input', () => { chkAmtAuto = false; });
+$('#mMethod').onchange = toggleMethod;
+$('#mNewRound').onchange = e => $('#newRoundWrap').style.display = e.target.checked ? 'block' : 'none';
+
+const checkOf = r => ({ ref: refFmt(r['เลขที่อ้างอิง']), amt: Number(r['ยอดเงิน']) || 0 });
+
+$('#btnSave').onclick = async () => {
+  if(!apiUrl()){ toast('กรุณาตั้งค่า URL การเชื่อมต่อก่อน', true); return; }
+  const one = openRows.length === 1;
+  const method = $('#mMethod').value, isChk = method === 'เช็ค';
+  const recvText = $('#mDate').value.trim();
+  const recvYMD = toYMD(recvText);
+  if(recvText && !recvYMD){ toast('วันที่รับไม่ถูกต้อง กรอกเป็น วว/ดด/ปปปป เช่น 23/09/2569', true); $('#mDate').focus(); return; }
+  const chkText = isChk ? $('#mCheckDate').value.trim() : '';
+  const chkYMD = toYMD(chkText);
+  if(chkText && !chkYMD){ toast('วันที่ในเช็คไม่ถูกต้อง กรอกเป็น วว/ดด/ปปปป เช่น 23/09/2569', true); $('#mCheckDate').focus(); return; }
+  const roundOn = $('#mNewRound').checked;
+  const roundText = roundOn ? $('#mNewRoundDate').value.trim() : '';
+  const roundYMD = toYMD(roundText);
+  if(roundText && !roundYMD){ toast('วันนัดจ่ายรอบใหม่ไม่ถูกต้อง กรอกเป็น วว/ดด/ปปปป เช่น 23/09/2569', true); $('#mNewRoundDate').focus(); return; }
+  const wht1 = one && $('#mWht').checked ? round2(toNum($('#mWhtAmt').value)) : 0;
+  if(one && $('#mWht').checked && !(wht1 > 0)){ toast('กรอกยอดหัก ณ ที่จ่าย หรือเอาเครื่องหมายถูกออก', true); $('#mWhtAmt').focus(); return; }
+
+  const chkNo = isChk ? $('#mCheckNo').value.trim() : '';
+  const chkAmt = isChk && $('#mCheckAmt').value.trim() !== '' ? round2(toNum($('#mCheckAmt').value)) : '';
+  const exp = expectedNet();
+  if(isChk){
+    if(!chkNo && !confirm('ยังไม่ได้กรอกเลขที่เช็ค — บันทึกต่อเลยไหม?')) return;
+    if(!chkYMD && !confirm('ยังไม่ได้กรอกวันที่ในเช็ค — บันทึกต่อเลยไหม?')) return;
+    if(chkAmt !== '' && Math.abs(chkAmt - exp) >= 0.005 &&
+       !confirm(`จำนวนเงินในเช็ค ${money(chkAmt)} ไม่เท่ากับยอดจ่ายสุทธิ ${money(exp)} บาท\nบันทึกต่อไหม?`)) return;
+    if(chkNo){
+      const ids = new Set(openRows.map(x => x.rowId));
+      const other = rows.filter(x => !ids.has(x.rowId) && String(x['เลขที่เช็ค'] || '').trim() === chkNo);
+      if(other.length && !confirm(`เลขที่เช็ค ${chkNo} ถูกบันทึกไว้แล้วกับ ${[...new Set(other.map(x => x['ชื่อผู้จำหน่าย']))].join(', ')} (${other.length} รายการ)\nใช้เลขเช็คซ้ำต่อไหม?`)) return;
+    }
+  }
+  const note = $('#mNote').value;
+  const items = openRows.map(r => {
+    const amount = Number(r['ยอดเงิน']) || 0;
+    const wht = one ? wht1 : whtOf(r);
+    const o = {
+      rowId: r.rowId, _check: checkOf(r),
+      'สถานะ': 'จ่ายแล้ว',
+      'วิธีจ่าย': method,
+      'เลขที่เช็ค': chkNo,
+      'วันที่ในเช็ค': chkYMD,
+      'จำนวนเงินในเช็ค': chkAmt,
+      'วันที่รับ': recvYMD,
+      'หักณที่จ่าย': wht,
+      'ยอดจ่ายสุทธิ': round2(amount - wht),
+      'ผู้รับ': $('#mReceiver').value.trim(),
+      'วางบิลรอบใหม่': roundOn ? 'Y' : 'N',
+      'วันนัดจ่ายรอบใหม่': roundYMD
+    };
+    if(one || note.trim()) o['หมายเหตุ'] = note;
+    return o;
+  });
+  await sendPay(items, 'บันทึก', 'paid');
+};
+
+$('#btnUnpay').onclick = async () => {
+  const r = openRows[0];
+  if(!confirm(`ยกเลิกการจ่ายของ ${r['ชื่อผู้จำหน่าย']} เลขที่อ้างอิง ${refFmt(r['เลขที่อ้างอิง'])} ?\nข้อมูลเช็ค/วันที่รับ/ผู้รับจะถูกล้าง และกลับเป็น "รอจ่าย"`)) return;
+  await sendPay([{ rowId: r.rowId, _check: checkOf(r), 'สถานะ': '1', 'วิธีจ่าย': '', 'เลขที่เช็ค': '', 'วันที่ในเช็ค': '',
+    'จำนวนเงินในเช็ค': '', 'วันที่รับ': '', 'ผู้รับ': '', 'วางบิลรอบใหม่': '', 'วันนัดจ่ายรอบใหม่': '' }], 'ยกเลิกการจ่าย', 'wait');
+};
+
+// ส่งข้อมูลไป Apps Script: ลองอ่านผลตอบกลับก่อน (จะได้รู้ error จริง เช่น แถวไม่ตรง)
+// ถ้าเบราว์เซอร์อ่านผลไม่ได้ (CORS) ข้อมูลมักถูกเขียนแล้ว -> คืน null แล้วตรวจด้วยการดึงข้อมูลซ้ำ
+async function postApi(payload){
+  try{
+    const res = await fetch(apiUrl(), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload) });
+    return await res.json();
+  }catch(e){ return null; }
+}
+
+async function sendPay(items, label, wantState){
+  const btns = [$('#btnSave'), $('#btnUnpay')];
+  btns.forEach(b => b.disabled = true);
+  const saveText = $('#btnSave').textContent;
+  $('#btnSave').textContent = 'กำลังบันทึก...';
+  toast('กำลัง' + label + '...');
+  try{
+    const res = await postApi({ action: 'pay', items });
+    let fresh;
+    try{ fresh = await fetchRows(); }
+    catch(e){ toast('เชื่อมต่อไม่ได้ ตรวจสอบอินเทอร์เน็ต แล้วกดบันทึกอีกครั้ง (กดซ้ำได้ ไม่เกิดรายการซ้ำ)', true); return; }
+    rows = fresh;
+    $('#lastSync').textContent = 'ดึงข้อมูลล่าสุด: ' + new Date().toLocaleString('th-TH');
+    const ok = items.filter(it => {
+      const r = rows.find(x => x.rowId === it.rowId);
+      return r && stateOf(r) === wantState && refKey(refFmt(r['เลขที่อ้างอิง'])) === refKey(it._check.ref);
+    }).length;
+    items.forEach(it => selected.delete(it.rowId));
+    $('#overlay').classList.remove('open');
+    render();
+    if(res && res.errors && res.errors.length) toast(res.errors[0], true);
+    else if(ok === items.length) toast(`${label}สำเร็จ ${ok} รายการ`);
+    else toast(`ส่งแล้วแต่พบในชีตเพียง ${ok}/${items.length} รายการ — ลองใหม่ หรือตรวจว่า Deploy สคริปต์เวอร์ชันใหม่แล้ว`, true);
+  }finally{
+    btns.forEach(b => b.disabled = false);
+    $('#btnSave').textContent = saveText;
+  }
+}
+// ===== นำเข้า PLAYLST2.CSV (ใบรับวางบิลซื้อ) =====
+let impNew = [];
+const toNum = v => Number(String(v ?? '').replace(/,/g, '')) || 0;
+const cents = v => Math.round(toNum(v) * 100);
+const refKey = v => String(v ?? '').replace(/\s+/g, ' ').trim().toUpperCase();
+const sheetRefKey = r => refKey(refFmt(r['เลขที่อ้างอิง'])) + '|' + cents(r['ยอดเงิน']);
+
+function csvParse(t){
+  const out = []; let row = [], f = '', q = false;
+  for(let i = 0; i < t.length; i++){
+    const c = t[i];
+    if(q){ if(c === '"'){ if(t[i+1] === '"'){ f += '"'; i++; } else q = false; } else f += c; }
+    else if(c === '"') q = true;
+    else if(c === ','){ row.push(f); f = ''; }
+    else if(c === '\n'){ row.push(f.replace(/\r$/, '')); out.push(row); row = []; f = ''; }
+    else f += c;
+  }
+  if(f !== '' || row.length){ row.push(f.replace(/\r$/, '')); out.push(row); }
+  return out;
+}
+// ไฟล์ Autoflight เป็นรหัส windows-874 (ภาษาไทย)
+function decodeCsv(buf){
+  for(const enc of ['windows-874', 'utf-8']){
+    const t = new TextDecoder(enc).decode(buf).replace(/^\uFEFF/, '');
+    if(t.indexOf('subhdlevel') >= 0) return t;
+  }
+  return null;
+}
+function parsePlaylst(text){
+  const all = csvParse(text), h = all[0].map(s => s.trim());
+  const ix = n => h.indexOf(n);
+  const miss = ['status','appdate','recedate','layno','name','amt','subhdlevel','subheadmsg'].filter(n => ix(n) < 0);
+  if(miss.length) throw new Error('ไม่ใช่ไฟล์ PLAYLST2 (ไม่พบคอลัมน์ ' + miss.join(', ') + ')');
+  const bills = []; let cur = null, period = '', fileTotal = null;
+  for(let i = 1; i < all.length; i++){
+    const r = all[i], lvl = Number(r[ix('subhdlevel')]), name = (r[ix('name')] || '').trim();
+    const msg = r[ix('subheadmsg')] || '', amt = toNum(r[ix('amt')]);
+    if(lvl === 1 && name){                       // หัวใบวางบิล = 1 แถวในชีต
+      cur = { status: (r[ix('status')] || '').trim(), code: ix('code') >= 0 ? String(r[ix('code')] || '').trim() : '', vendorRaw: name, ref: String(r[ix('layno')] || '').trim(),
+              doc: r[ix('recedate')], due: r[ix('appdate')], amount: amt, wht: 0 };
+      bills.push(cur);
+    }else if(lvl === 1 && !name && amt > 0){ fileTotal = amt; cur = null; }   // ยอดรวมท้ายรายงาน
+    else if(lvl === 0 && msg){
+      if(msg.indexOf('ตั้งแต่วันที่') >= 0) period = msg.trim();
+      const m = msg.match(/หัก\s*ณ\s*ที่จ่าย.*?=\s*([\d,]+(?:\.\d+)?)/);
+      if(m && cur) cur.wht += toNum(m[1]);
+    }
+  }
+  return { bills, period, fileTotal };
+}
+// รายงานตัดชื่อกลางคำ เช่น "(สำนักงานให" -> เติมเป็น (สำนักงานใหญ่)
+const fixTrunc = n => n.replace(/\(([^)]*)$/, (m, p) => (p && 'สำนักงานใหญ่'.indexOf(p) === 0) ? '(สำนักงานใหญ่)' : m).trim();
+const vendorKey = n => String(n).toLowerCase().replace(/\([^)]*\)?/g, '')
+  .replace(/ห้างหุ้นส่วนจำกัด|บริษัท|หจก\.?|จำกัด|มหาชน/g, '').replace(/[^a-z0-9ก-๙]/g, '');
+
+function buildImport(text){
+  const p = parsePlaylst(text);
+  const seen = new Set(), vend = new Map();
+  rows.forEach(r => {
+    if(!r['ชื่อผู้จำหน่าย']) return;
+    seen.add(sheetRefKey(r));
+    const k = vendorKey(r['ชื่อผู้จำหน่าย']);
+    if(k && !vend.has(k)) vend.set(k, { name: r['ชื่อผู้จำหน่าย'], code: r['รหัสผู้จำหน่าย'] || '' });
+  });
+  const vkeys = [...vend.keys()];
+  let sum = 0; const items = [];
+  p.bills.forEach(b => {
+    sum += b.amount;
+    const key = refKey(b.ref) + '|' + cents(b.amount), dup = seen.has(key); seen.add(key);
+    let name = fixTrunc(b.vendorRaw), code = b.code || '', matched = false;   // รหัสผู้จำหน่ายเอาจากไฟล์ Autoflight ได้เลย
+    const nk = vendorKey(name);
+    let hit = vend.get(nk);
+    if(!hit && nk){ const k = vkeys.find(k => Math.min(k.length, nk.length) >= 6 && (k.startsWith(nk) || nk.startsWith(k))); hit = k && vend.get(k); }
+    if(nk && hit){ name = hit.name; code = code || hit.code; matched = true; }
+    items.push({ dup, matched, name, code, ref: b.ref, amount: b.amount, status: b.status,
+                 wht: Math.round(b.wht * 100) / 100, doc: toYMD(b.doc), due: toYMD(b.due) });
+  });
+  return { items, period: p.period, fileTotal: p.fileTotal, sum: Math.round(sum * 100) / 100 };
+}
+// คีย์ = หัวคอลัมน์จริงของชีต (ใส่ทั้งชื่อ export และชื่อใหม่ เซิร์ฟเวอร์จะเลือกเฉพาะที่มีในชีต)
+function toPayload(it){
+  const o = {
+    'สถานะ': it.status || '1', 'วันนัดจ่าย': it.due, 'วันที่': it.doc, 'วันที่เอกสาร': it.doc,
+    'ใบรับวางบิล': it.ref, 'เลขที่อ้างอิง': it.ref, 'รหัสผู้จำหน่าย': it.code,
+    'ชื่อผู้จำหน่าย': it.name, 'ยอดเงิน': it.amount
+  };
+  if(it.wht > 0){ o['หักณที่จ่าย'] = it.wht; o['ยอดจ่ายสุทธิ'] = Math.round((it.amount - it.wht) * 100) / 100; }
+  return o;
+}
+function impTable(list){
+  return '<table class="impT"><thead><tr><th>วันที่เอกสาร</th><th>วันนัดจ่าย</th><th>ผู้จำหน่าย</th><th>รหัส</th><th>เลขที่อ้างอิง</th><th class="num">ยอดเงิน</th><th class="num">หัก ณ ที่จ่าย</th></tr></thead><tbody>' +
+    list.map(x => `<tr><td>${esc(fmtDate(x.doc))}</td><td>${esc(fmtDate(x.due))}</td><td>${esc(x.name)}${x.matched ? ' <span class="impOk">✓</span>' : ' <span class="impWarn" title="ไม่พบผู้จำหน่ายนี้ในชีตเดิม">ใหม่</span>'}</td><td>${esc(x.code)}</td><td>${esc(x.ref)}</td><td class="num">${money(x.amount)}</td><td class="num">${x.wht ? money(x.wht) : ''}</td></tr>`).join('') +
+    '</tbody></table>';
+}
+
+$('#btnImport').onclick = () => {
+  if(!rows.length){ toast('กด "ดึงข้อมูลล่าสุด" ก่อน เพื่อใช้ตรวจรายการซ้ำ', true); return; }
+  $('#importFile').value = ''; $('#importFile').click();
+};
+$('#importFile').onchange = async e => {
+  const f = e.target.files[0]; if(!f) return;
+  try{
+    const text = decodeCsv(await f.arrayBuffer());
+    if(!text) throw new Error('ไม่ใช่ไฟล์ PLAYLST2 (ไม่พบคอลัมน์ subhdlevel)');
+    const r = buildImport(text);
+    impNew = r.items.filter(x => !x.dup);
+    const dups = r.items.filter(x => x.dup);
+    const ok = r.fileTotal == null || Math.abs(r.fileTotal - r.sum) < 0.005;
+    $('#impSummary').innerHTML = `${esc(r.period)}<br>ใหม่ <b>${impNew.length}</b> รายการ · ซ้ำกับที่มีในชีต (ข้าม) <b>${dups.length}</b> รายการ<br>` +
+      `<span class="${ok ? 'impOk' : 'impBad'}">ยอดรวมในไฟล์ ${r.fileTotal == null ? '-' : money(r.fileTotal)} / รวมที่อ่านได้ ${money(r.sum)} ${ok ? '✓ ตรงกัน' : '✗ ไม่ตรง ตรวจไฟล์ก่อนนำเข้า'}</span>`;
+    $('#impBody').innerHTML = (impNew.length ? '<b>จะเพิ่ม</b>' + impTable(impNew) : '') +
+      (dups.length ? '<b class="impWarn">ข้าม (มีแล้ว)</b>' + impTable(dups) : '');
+    $('#impGo').style.display = impNew.length ? '' : 'none';
+    $('#impGo').textContent = `นำเข้า ${impNew.length} รายการ`;
+    $('#impOverlay').classList.add('open');
+  }catch(err){ toast(err.message, true); }
+};
+$('#impCancel').onclick = () => $('#impOverlay').classList.remove('open');
+$('#impGo').onclick = async () => {
+  const list = impNew; if(!list.length) return;
+  const btn = $('#impGo'); btn.disabled = true; btn.textContent = 'กำลังนำเข้า...';
+  try{
+    // ส่งแล้วดึงข้อมูลซ้ำมาตรวจ (เซิร์ฟเวอร์กันรายการซ้ำอีกชั้น กดซ้ำได้ไม่เบิ้ล)
+    await postApi({ action: 'import', rows: list.map(toPayload) });
+    $('#impOverlay').classList.remove('open');
+    try{
+      rows = await fetchRows(); render();
+      const have = new Set(rows.map(sheetRefKey));
+      const n = list.filter(x => have.has(refKey(x.ref) + '|' + cents(x.amount))).length;
+      toast(n === list.length ? `นำเข้าสำเร็จ ${n} รายการ` : `ส่งแล้ว แต่พบในชีตเพียง ${n}/${list.length} รายการ ตรวจสอบใน Google Sheets (ต้อง Deploy สคริปต์เวอร์ชันใหม่แล้วหรือยัง)`, n !== list.length);
+    }catch(e){ toast('ส่งแล้ว กด "ดึงข้อมูลล่าสุด" เพื่อตรวจสอบ'); }
+  }catch(err){ toast('นำเข้าไม่สำเร็จ (เชื่อมต่อไม่ได้) ลองใหม่อีกครั้ง', true); }
+  finally{ btn.disabled = false; btn.textContent = `นำเข้า ${list.length} รายการ`; }
+};
+// ===== /นำเข้า =====
+
+if(apiUrl()) loadData(); else render();
+</script>
+</body>
+</html>
