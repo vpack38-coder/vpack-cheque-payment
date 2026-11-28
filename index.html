@@ -1479,8 +1479,8 @@ function voucherPage(v, mode){
 
   if(full){
     // หัวกระดาษ
-    box(0, 0, FW, 113); box(330, 0, 645, 77, 'lr'); box(330, 77, FW, 77, 't');
-    txt(0, 0, 330, 113, 'บริษัท วี แพค การพิมพ์และบรรจุภัณฑ์ จำกัด', 'h', 'center');
+    box(0, 0, FW, 113); box(330, 0, 330, 113, 'l'); box(645, 0, 645, 77, 'l'); box(330, 77, FW, 77, 't');   // เส้นคั่นชื่อบริษัทยาวลงสุดกรอบ
+    txt(6, 0, 324, 113, 'บริษัท วี แพค การพิมพ์และบรรจุภัณฑ์ จำกัด', 'h wrap', 'center');                          // ยาวเกินช่อง -> ขึ้นบรรทัดใหม่เอง
     txt(330, 2, 645, 45, 'ใบสำคัญจ่ายเงิน', 'h big', 'center');
     txt(330, 45, 645, 77, 'PAYMENT VOUCHER', 'h', 'center');
     txt(650, 0, 700, 25, 'เลขที่ P', 'h sm'); txt(650, 25, 700, 51, 'วันที่', 'h sm', 'right'); txt(650, 51, 700, 77, 'จ่ายให้', 'h sm');
@@ -1626,6 +1626,7 @@ html,body{margin:0;padding:0;background:#fff}
 .t.h{font-weight:bold}.t.big{font-size:calc(17pt * var(--f))}.t.sm{font-size:calc(12pt * var(--f))}.t.mark{font-size:calc(15pt * var(--f));font-weight:bold;padding:0}
 .t.xs{font-size:calc(11pt * var(--f))}
 .t.clip{overflow:hidden;text-overflow:ellipsis}
+.t.wrap{white-space:normal;text-align:center;line-height:1.2}
 .t.baht{font-family:'JS Wansika','Browallia New',Tahoma,sans-serif;font-size:calc(16pt * var(--f))}`;
 function printVouchers(list, mode){
   let f = document.getElementById('vPrintFrame');
