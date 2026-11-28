@@ -195,6 +195,10 @@
   tfoot td{ padding:5px 10px; font-weight:700; background:var(--accent-soft); border-top:2px solid var(--accent); }
   .btn-danger{ background:#fff; color:var(--red); border:1.5px solid var(--red); margin-right:auto; }
   .btn-danger:hover{ background:#fde3e7; }
+  .msum{ background:#fff1f2; border:1px solid #f6c1cb; border-radius:8px; padding:7px 10px; margin:-6px 0 14px; color:var(--red); font-size:13px; line-height:1.6; }
+  .msum b{ font-size:15px; }
+  .msum .big{ font-size:18px; }
+  .badge.pickup{ background:#e8f0ff; color:#2f5fd0; }
   .warn-line{ color:var(--red); font-size:12.5px; margin:-10px 0 12px; }
   @media print{ .selbar{ display:none !important; } }
 
@@ -292,6 +296,7 @@
             <option value="wait">รอจ่ายเท่านั้น</option>
             <option value="all">ทั้งหมด</option>
             <option value="paid">จ่ายแล้วเท่านั้น</option>
+            <option value="pickup">จ่ายแล้ว — รอมารับเช็ค</option>
           <option value="settled">ชำระแล้วในระบบบัญชี (P)</option>
           </select>
           <input type="text" id="filterVendor" placeholder="ค้นหาชื่อ/รหัสผู้จำหน่าย" style="width:220px">
@@ -520,6 +525,7 @@
   <div class="modal">
     <h3 id="mTitle">บันทึกการจ่าย</h3>
     <div class="vendor" id="mVendor"></div>
+    <div class="msum" id="mSum"></div>
     <div class="warn-line" id="mWarn" style="display:none"></div>
 
     <div class="field">
@@ -742,7 +748,8 @@ function render(){
   const lfField = $('#lfField').value;
   const lfFrom = toYMD($('#lfFrom').value), lfTo = toYMD($('#lfTo').value);
   let list = rows.filter(r => {
-    if(statusF !== 'all' && stateOf(r) !== statusF) return false;
+    if(statusF === 'pickup'){ if(!(stateOf(r) === 'paid' && !toYMD(r['วันที่รับ']))) return false; }
+    else if(statusF !== 'all' && stateOf(r) !== statusF) return false;
     if(vendorF){
       const hay = ((r['ชื่อผู้จำหน่าย']||'') + (r['รหัสผู้จำหน่าย']||'')).toLowerCase();
       if(!hay.includes(vendorF)) return false;
@@ -776,7 +783,10 @@ function render(){
     const st = stateOf(r), isPaid = st === 'paid', od = isOverdue(r);
     const tr = document.createElement('tr');
     tr.className = 'r-' + (od ? 'overdue' : st);
+    const waitPick = isPaid && !toYMD(r['วันที่รับ']);
+    const pickDays = waitPick && toYMD(r['วันนัดจ่าย']) ? Math.floor((new Date(today) - new Date(toYMD(r['วันนัดจ่าย']))) / 864e5) : 0;
     const badge = od ? '<span class="badge overdue">เลยกำหนด</span>'
+      : waitPick ? `<span class="badge pickup" title="บันทึกจ่ายแล้ว แต่ยังไม่มีวันที่รับ">รอมารับเช็ค${pickDays > 0 ? ' ' + pickDays + ' วัน' : ''}</span>`
       : `<span class="badge ${st}">${{paid:'จ่ายแล้ว', settled:'ชำระแล้ว (บัญชี)', wait:'รอจ่าย'}[st]}</span>`;
     tr.innerHTML = `
       <td class="sel no-print" data-label="เลือก">${st === 'wait' ? `<input type="checkbox" class="rowSel"${selected.has(r.rowId) ? ' checked' : ''}>` : ''}</td>
@@ -805,11 +815,12 @@ function render(){
   const waitRows = rows.filter(r => stateOf(r) === 'wait');
   const waitAmt = waitRows.reduce((s,r)=>s+Number(r['ยอดเงิน']||0),0);
   const odRows = waitRows.filter(isOverdue);
+  const pickN = rows.filter(r => stateOf(r) === 'paid' && !toYMD(r['วันที่รับ'])).length;
   const soonRows = waitRows.filter(r => { const d = toYMD(r['วันนัดจ่าย']); return d && d >= today && d <= soon; });
   $('#stats').innerHTML = `
     <div class="stat"><div class="n">${total}</div><div class="l">รายการทั้งหมด</div></div>
     <div class="stat"><div class="n">${waitRows.length}</div><div class="l">รอจ่าย</div></div>
-    <div class="stat"><div class="n">${paid}</div><div class="l">จ่ายแล้ว</div></div>
+    <div class="stat"><div class="n">${paid}</div><div class="l">จ่ายแล้ว${pickN ? ` · <span style="color:#2f5fd0;font-weight:700">รอมารับเช็ค ${pickN}</span>` : ''}</div></div>
     <div class="stat"><div class="n">${money(waitAmt)}</div><div class="l">ยอดรอจ่าย (บาท)</div></div>
     <div class="stat"><div class="n">${odRows.length}</div><div class="l">เลยกำหนดจ่าย · ครบใน 7 วัน ${soonRows.length} รายการ (${money(soonRows.reduce((s,r)=>s+Number(r['ยอดเงิน']||0),0))})</div></div>`;
   renderReport();
@@ -867,7 +878,7 @@ function printCurrent(){
       (method !== 'all' ? ` · วิธีจ่าย: ${method}` : '') + (q ? ` · ค้นหา: ${q}` : '');
   }else{
     $('#printTitle').textContent = 'รายงานการจ่ายเช็ค / รับวางบิล';
-    const statusLabel = {wait:'รอจ่ายเท่านั้น', all:'ทั้งหมด', paid:'จ่ายแล้วเท่านั้น', settled:'ชำระแล้วในระบบบัญชี'}[$('#filterStatus').value];
+    const statusLabel = {wait:'รอจ่ายเท่านั้น', all:'ทั้งหมด', paid:'จ่ายแล้วเท่านั้น', pickup:'จ่ายแล้ว รอมารับเช็ค', settled:'ชำระแล้วในระบบบัญชี'}[$('#filterStatus').value];
     const vendorLabel = $('#filterVendor').value.trim();
     $('#printMeta').textContent = `พิมพ์เมื่อ ${now} · ตัวกรอง: ${statusLabel}` + (vendorLabel ? ` · ค้นหา: ${vendorLabel}` : '');
   }
@@ -996,9 +1007,27 @@ function expectedNet(){
   }
   return round2(openRows.reduce((s, r) => s + netOf(r), 0));
 }
-function refreshChkAmt(){ if(chkAmtAuto) $('#mCheckAmt').value = expectedNet().toFixed(2); }
+function refreshChkAmt(){ if(chkAmtAuto) $('#mCheckAmt').value = money(expectedNet()); updateSum(); }
+// กล่องตัวแดงใต้หัวข้อ: ยอดที่ต้องเขียนเช็คจริง + วันนัดจ่าย + เตือนต่าง ๆ
+function updateSum(){
+  if(!openRows.length) return;
+  const one = openRows.length === 1;
+  const amt = round2(openRows.reduce((s, r) => s + (Number(r['ยอดเงิน']) || 0), 0));
+  const net = expectedNet(), wht = round2(amt - net);
+  const dues = [...new Set(openRows.map(r => fmtDate(r['วันนัดจ่าย'])).filter(Boolean))];
+  const today = ymd(new Date());
+  const late = openRows.filter(r => { const d = toYMD(r['วันนัดจ่าย']); return stateOf(r) === 'wait' && d && d < today; }).length;
+  const chk = toNum($('#mCheckAmt').value);
+  let h = `ยอดเงิน ${money(amt)}` + (wht ? ` − หัก ณ ที่จ่าย ${money(wht)}` : '') +
+          ` → <b class="big">ยอดจ่ายสุทธิ ${money(net)} บาท</b>`;
+  h += `<br>วันนัดจ่าย <b>${esc(dues.join(', ') || '-')}</b>` + (late ? ` · <b>เลยกำหนดแล้ว${one ? '' : ' ' + late + ' รายการ'}</b>` : '');
+  if($('#mMethod').value === 'เช็ค' && $('#mCheckAmt').value.trim() !== '' && Math.abs(chk - net) >= 0.005)
+    h += `<br>⚠ จำนวนเงินในเช็ค ${money(chk)} ไม่เท่ากับยอดจ่ายสุทธิ (ต่าง ${money(Math.abs(chk - net))})`;
+  $('#mSum').innerHTML = h;
+}
 function toggleMethod(){
   const isChk = $('#mMethod').value === 'เช็ค';
+  setTimeout(updateSum, 0);
   $('#checkNoWrap').style.display = isChk ? '' : 'none';
   $('#bankWrap').style.display = isChk ? '' : 'none';
   $('#chkDateHint').style.display = (isChk && rows.length && !('วันที่ในเช็ค' in rows[0])) ? 'block' : 'none';
@@ -1033,7 +1062,7 @@ function openModal(list){
   $('#mNote').placeholder = one ? '' : 'เว้นว่าง = คงหมายเหตุเดิมของแต่ละรายการ';
   const saved = one ? r['จำนวนเงินในเช็ค'] : '';
   chkAmtAuto = saved === '' || saved == null || Number(saved) === 0;
-  $('#mCheckAmt').value = chkAmtAuto ? '' : saved;
+  $('#mCheckAmt').value = chkAmtAuto ? '' : money(saved);
   refreshChkAmt();
   toggleMethod();
   $('#btnUnpay').style.display = one && stateOf(r) === 'paid' ? '' : 'none';
@@ -1042,7 +1071,10 @@ function openModal(list){
 $('#btnCancel').onclick = () => $('#overlay').classList.remove('open');
 $('#mWht').onchange = e => { $('#whtAmtWrap').style.display = e.target.checked ? 'block' : 'none'; refreshChkAmt(); };
 $('#mWhtAmt').addEventListener('input', refreshChkAmt);
-$('#mCheckAmt').addEventListener('input', () => { chkAmtAuto = false; });
+$('#mCheckAmt').addEventListener('input', () => { chkAmtAuto = false; updateSum(); });
+// ใส่ , คั่นหลักให้อัตโนมัติเมื่อกรอกเสร็จ
+$('#mCheckAmt').addEventListener('blur', e => { if(e.target.value.trim() !== '') e.target.value = money(toNum(e.target.value)); });
+$('#mCheckAmt').addEventListener('focus', e => setTimeout(() => e.target.select(), 0));
 $('#mMethod').onchange = toggleMethod;
 $('#mNewRound').onchange = e => $('#newRoundWrap').style.display = e.target.checked ? 'block' : 'none';
 
